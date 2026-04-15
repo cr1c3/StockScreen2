@@ -1,0 +1,13 @@
+finance-datareader
+pykrx
+pandas
+numpy
+pandas-ta
+google-genai
+fastapi
+uvicorn
+python-dotenv
+requests
+beautifulsoup4
+polars
+jinja2
