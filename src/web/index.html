@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 기반 K-스탁 스윙 투자 시스템</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --glass: rgba(30, 41, 59, 0.7);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        header {
+            max-width: 1200px;
+            margin: 0 auto 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .controls {
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-secondary {
+            background-color: var(--card-bg);
+            color: white;
+            border: 1px solid var(--primary);
+        }
+
+        .btn-primary:hover,
+        .btn-secondary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+        }
+
+        .global-banner {
+            background: linear-gradient(90deg, rgba(99, 102, 241, 0.1), rgba(192, 132, 252, 0.1));
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .banner-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2rem;
+        }
+
+        .banner-title {
+            font-size: 0.875rem;
+            color: var(--primary);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .banner-msg {
+            flex: 1;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .banner-score {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-green);
+        }
+
+        /* Progress Bar Styles */
+        .progress-container {
+            margin-bottom: 2rem;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            display: none;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .progress-label {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .progress-percentage {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .progress-track {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #c084fc);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-status {
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        /* Theme Panel */
+        .theme-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .theme-card {
+            background: rgba(99, 102, 241, 0.05);
+            border: 1px solid rgba(99, 102, 241, 0.1);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            transition: all 0.2s;
+        }
+
+        .theme-card:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.08);
+        }
+
+        .theme-name {
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .theme-summary {
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .sort-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .sort-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            padding: 0.4rem 0.8rem;
+            font-size: 0.75rem;
+            border-radius: 2rem;
+        }
+
+        .sort-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .chart-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-top: 1rem;
+            color: var(--primary);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .chart-btn:hover {
+            color: #c084fc;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            background: var(--card-bg);
+            border-radius: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .results-table th,
+        .results-table td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .results-table th {
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .results-table tbody tr {
+            transition: background 0.2s;
+        }
+
+        .results-table tbody tr:hover {
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .results-table td {
+            font-size: 0.875rem;
+            vertical-align: middle;
+        }
+
+        .tb-name-col {
+            min-width: 150px;
+        }
+
+        .tb-reason-col {
+            white-space: normal;
+            min-width: 250px;
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .score-badge {
+            background: rgba(99, 102, 241, 0.2);
+            color: #818cf8;
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .badges-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .badge {
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-vcp {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .badge-inst {
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .badge-foreign {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .price-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 0.5rem;
+        }
+
+        .price-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .price-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .price-value {
+            font-weight: 600;
+        }
+
+        .price-value.stop {
+            color: var(--accent-red);
+        }
+
+        .price-value.target {
+            color: var(--accent-green);
+        }
+
+        .ai_reason {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 5rem;
+            color: var(--text-muted);
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .anim-pulse {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="logo">
+            <h1>AI K-Stock Screener</h1>
+        </div>
+        <div class="status-badge" id="last-updated">최근 업데이트: -</div>
+    </header>
+
+    <main>
+        <div class="global-banner" id="global-sentiment-container" style="display:none;">
+            <div class="banner-content">
+                <span class="banner-title">Global Market Sentiment</span>
+                <span class="banner-msg" id="global-msg">북미 시장 분석 중...</span>
+                <div class="banner-score" id="global-score">Score: -</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" id="screening-btn" onclick="runScreening()">스크리닝 시작</button>
+            <button class="btn-secondary" onclick="runBacktest()">백테스트 실행</button>
+            <button style="background: var(--card-bg); color: white; border: 1px solid rgba(255,255,255,0.1);"
+                onclick="fetchAll()">전체 새로고침</button>
+        </div>
+
+        <!-- Progress Bar Container -->
+        <div id="progress-container" class="progress-container">
+            <div class="progress-header">
+                <div class="progress-label">스크리닝 진행 중...</div>
+                <div id="progress-percentage" class="progress-percentage">0%</div>
+            </div>
+            <div class="progress-track">
+                <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div id="progress-status" class="progress-status">준비 중...</div>
+        </div>
+
+        <section id="backtest-section" style="margin-bottom: 3rem; display:none;">
+            <h2 style="margin-bottom:1rem; font-size:1.25rem;">Backtest Report (최근 1개월)</h2>
+            <div class="backtest-card" id="backtest-report">
+                <!-- Backtest data here -->
+            </div>
+        </section>
+
+        <section id="theme-section" style="display:none;">
+            <h2 style="margin-bottom:1rem; font-size:1.25rem;">AI 시장 주도 테마 분석</h2>
+            <div id="theme-panel" class="theme-panel"></div>
+        </section>
+
+        <div class="section-header">
+            <h2 style="font-size:1.25rem;">추천 종목 TOP 10</h2>
+            <div class="sort-controls">
+                <button class="sort-btn active" onclick="sortStocks('final_score', this)">종합 점수순</button>
+                <button class="sort-btn" onclick="sortStocks('rs_score', this)">RS 강도순</button>
+                <button class="sort-btn" onclick="sortStocks('price', this)">가격순</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th class="tb-name-col">종목명</th>
+                        <th>코스피/코스닥</th>
+                        <th>시가총액(억)</th>
+                        <th>수급</th>
+                        <th>돌파이평선</th>
+                        <th>돌파시점가격</th>
+                        <th>현재가</th>
+                        <th>돌파 상승률</th>
+                        <th>패턴</th>
+                        <th>패턴 완성 예상(AI 판단)</th>
+                    </tr>
+                </thead>
+                <tbody id="results-tbody">
+                    <tr>
+                        <td colspan="10" class="loading">데이터를 불러오는 중...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        async function fetchAll() {
+            await fetchResults();
+            await fetchBacktestResults();
+        }
+
+        async function fetchResults() {
+            try {
+                const response = await fetch('/api/results');
+                const data = await response.json();
+
+                if (data.status === 'no_data') {
+                    document.getElementById('results-tbody').innerHTML = `
+                        <tr>
+                            <td colspan="10" class="loading" style="padding: 3rem;">
+                                <div style="font-size: 2rem; margin-bottom: 1rem;">⏳</div>
+                                <div style="font-weight:700; font-size:1rem; color:var(--text-main); margin-bottom:0.5rem;">서버 시작 중 — 데이터 최신화 진행 중...</div>
+                                <div style="font-size:0.875rem; color:var(--text-muted);">주가 DB 동기화 및 초기 스크리닝이 완료되면 자동으로 업데이트됩니다. (약 3~10분)</div>
+                                <div class="anim-pulse" style="margin-top:0.75rem; font-size:0.8rem; color:var(--primary);">자동 새로고침 대기 중...</div>
+                            </td>
+                        </tr>`;
+                    // 10초 후 자동 재시도
+                    setTimeout(fetchResults, 10000);
+                    return;
+                }
+
+                document.getElementById('last-updated').innerText = `최근 업데이트: ${data.last_updated}`;
+
+                // Global Sentiment Update
+                if (data.global_sentiment) {
+                    document.getElementById('global-sentiment-container').style.display = 'block';
+                    document.getElementById('global-msg').innerText = data.global_sentiment.message;
+                    document.getElementById('global-score').innerText = `Score: ${data.global_sentiment.score}`;
+                }
+
+                // AI Themes Update
+                if (data.themes && data.themes.length > 0) {
+                    document.getElementById('theme-section').style.display = 'block';
+                    const panel = document.getElementById('theme-panel');
+                    panel.innerHTML = data.themes.map(t => `
+                        <div class="theme-card">
+                            <span class="theme-name"># ${t.name}</span>
+                            <p class="theme-summary">${t.summary}</p>
+                        </div>
+                    `).join('');
+                }
+
+                window.currentStocks = data.stocks;
+                renderStocks(data.stocks);
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function fetchBacktestResults() {
+            try {
+                const response = await fetch('/api/backtest-results');
+                const data = await response.json();
+
+                if (data.status === 'no_data') return;
+
+                const section = document.getElementById('backtest-section');
+                section.style.display = 'block';
+
+                const report = document.getElementById('backtest-report');
+                report.innerHTML = `
+                    <div class="price-info" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2);">
+                        <div class="price-item">
+                            <span class="price-label">테스트 일자</span>
+                            <span class="price-value">${data.test_date}</span>
+                        </div>
+                        <div class="price-item">
+                            <span class="price-label">평균 수익률 (4주)</span>
+                            <span class="price-value target">${data.avg_roi}%</span>
+                        </div>
+                        <div class="price-item">
+                            <span class="price-label">적중률 (Hit Rate)</span>
+                            <span class="price-value target">${data.hit_rate}%</span>
+                        </div>
+                        <div class="price-item">
+                            <span class="price-label">추출 종목 수</span>
+                            <span class="price-value">${data.sample_count}개</span>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        function renderStocks(stocks) {
+            const tbody = document.getElementById('results-tbody');
+            tbody.innerHTML = '';
+
+            if (!stocks || stocks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="loading">데이터가 없습니다.</td></tr>';
+                return;
+            }
+
+            stocks.forEach(stock => {
+                const tr = document.createElement('tr');
+
+                const instBadge = stock.is_inst_buying ? `<span class="badge badge-inst" style="margin-right:4px;">기관</span>` : '';
+                const foreignBadge = stock.is_foreign_buying ? `<span class="badge badge-foreign">외인</span>` : '';
+                const supplyStr = instBadge || foreignBadge ? `${instBadge}${foreignBadge}` : '-';
+
+                tr.innerHTML = `
+                    <td class="tb-name-col">
+                        <div style="font-weight:700; font-size:1rem; margin-bottom:0.25rem;">
+                            <a href="https://finance.naver.com/item/fchart.naver?code=${stock.symbol}" target="_blank" style="color:var(--text-main); text-decoration:none; display:flex; align-items:center; gap:0.25rem;">
+                                ${stock.name}
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5;"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+                            </a>
+                        </div>
+                        <div style="font-size:0.75rem; color:var(--primary); font-weight:600;">Score: ${stock.final_score}</div>
+                    </td>
+                    <td><span class="badge" style="background:rgba(255,255,255,0.1); color:var(--text-muted);">${stock.market}</span></td>
+                    <td>${stock.market_cap ? stock.market_cap.toLocaleString() : '-'}</td>
+                    <td>${supplyStr}</td>
+                    <td><span class="badge" style="background:rgba(99, 102, 241, 0.2); color:#818cf8; border:1px solid rgba(99, 102, 241, 0.3);">${stock.breakout_ma ? stock.breakout_ma : '-'}</span></td>
+                    <td>${stock.breakout_price ? stock.breakout_price.toLocaleString() : '-'}</td>
+                    <td style="font-weight:600;">${stock.current_price ? stock.current_price.toLocaleString() : '-'}</td>
+                    <td style="color:${stock.breakout_yield > 0 ? 'var(--accent-green)' : 'var(--accent-red)'}; font-weight:600;">
+                        ${stock.breakout_yield ? stock.breakout_yield.toFixed(2) + '%' : '-'}
+                    </td>
+                    <td>
+                        <span class="badge ${stock.pattern === 'VCP' ? 'badge-vcp' : ''}" style="${stock.pattern !== 'VCP' ? 'background:rgba(255,255,255,0.1); color:var(--text-muted);' : ''}">
+                            ${stock.pattern ? stock.pattern : '-'}
+                        </span>
+                    </td>
+                    <td class="tb-reason-col">${stock.ai_reason || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function sortStocks(criteria, btn) {
+            if (!window.currentStocks) return;
+
+            document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const sorted = [...window.currentStocks].sort((a, b) => {
+                if (criteria === 'price') return b.price - a.price;
+                return b[criteria] - a[criteria];
+            });
+            renderStocks(sorted);
+        }
+
+        async function runScreening() {
+            const btn = document.getElementById('screening-btn');
+            btn.disabled = true;
+            btn.innerText = '동작 중...';
+
+            const progressContainer = document.getElementById('progress-container');
+            const progressFill = document.getElementById('progress-fill');
+            const progressPercentage = document.getElementById('progress-percentage');
+            const progressStatus = document.getElementById('progress-status');
+
+            try {
+                const response = await fetch('/api/run-screening', { method: 'POST' });
+                const data = await response.json();
+
+                progressContainer.style.display = 'block';
+
+                // Polling for progress
+                const interval = setInterval(async () => {
+                    const progResponse = await fetch('/api/progress');
+                    const progData = await progResponse.json();
+
+                    const percent = Math.min(Math.round((progData.current / progData.total) * 100), 100);
+                    progressFill.style.width = percent + '%';
+                    progressPercentage.innerText = percent + '%';
+                    progressStatus.innerText = progData.message;
+
+                    if (progData.status === 'completed' || percent >= 100) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            progressContainer.style.display = 'none';
+                            btn.disabled = false;
+                            btn.innerText = '스크리닝 시작';
+                            fetchAll();
+                        }, 2000);
+                    }
+                }, 1000);
+
+            } catch (error) {
+                console.error('Error:', error);
+                btn.disabled = false;
+                btn.innerText = '스크리닝 시작';
+            }
+        }
+
+        async function runBacktest() {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.innerText = '백테스트 중...';
+
+            try {
+                const response = await fetch('/api/run-backtest', { method: 'POST' });
+                const data = await response.json();
+                alert(data.message);
+
+                setInterval(async () => {
+                    await fetchBacktestResults();
+                }, 5000);
+            } catch (error) {
+                console.error('Error:', error);
+                btn.disabled = false;
+                btn.innerText = '백테스트 실행';
+            }
+        }
+
+        // 초기 로드
+        fetchAll();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="StockScreen Pro — 한국 주식 프로 트레이더 대시보드. Market Regime, Breadth, Today Leaders, VCP 패턴">
+    <title>StockScreen Pro | Market Intelligence Dashboard</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+
+    <!-- Chart libraries -->
+    <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- ══ SIDEBAR ══ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">SS</div>
+            <span class="logo-text">StockScreen</span>
+        </div>
+
+        <span class="nav-section-label">Overview</span>
+        <nav>
+            <a href="#" class="nav-link active" data-screen="dashboard-screen" id="nav-dashboard">
+                <i class="fas fa-chart-line"></i>
+                <span>Market Intelligence</span>
+            </a>
+            <a href="#" class="nav-link" data-screen="screener-screen" id="nav-screener">
+                <i class="fas fa-filter"></i>
+                <span>Strategy Screener</span>
+            </a>
+            <a href="#" class="nav-link" data-screen="backtest-screen" id="nav-backtest">
+                <i class="fas fa-history"></i>
+                <span>Backtest</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="flex items-center gap-2" style="padding: 0.5rem 0.75rem;">
+                <span class="pulse-dot" id="update-dot"></span>
+                <span class="text-xs text-secondary" id="update-status">데이터 로딩 중</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ══ MAIN CONTENT ══ -->
+    <main class="main-content">
+
+        <!-- ════════════════════════════════════════
+             SCREEN 1: Market Intelligence Dashboard
+             ════════════════════════════════════════ -->
+        <section id="dashboard-screen" class="dashboard-screen fade-in">
+
+            <!-- Page Header -->
+            <div class="page-header mb-4">
+                <div>
+                    <h1 class="page-title">Market Intelligence</h1>
+                    <p class="page-subtitle" id="data-date">시장 데이터 로딩 중...</p>
+                </div>
+                <div class="flex gap-2 items-center">
+                    <div id="regime-global-badge" class="regime-badge sideways">
+                        <i class="fas fa-circle-half-stroke"></i>
+                        <span>SIDEWAYS</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── ROW 1: Market Regime (KOSPI / KOSDAQ / FTD) ── -->
+            <div class="dashboard-grid grid-3 mb-3">
+
+                <!-- KOSPI Regime -->
+                <div class="card" id="card-kospi-regime">
+                    <div class="card-title"><i class="fas fa-circle-dot" style="color:var(--blue)"></i> KOSPI 시장 국면</div>
+                    <div id="kospi-regime-content">
+                        <div class="skeleton" style="width:60%;height:36px;margin-bottom:0.75rem;"></div>
+                        <div class="skeleton" style="width:100%;"></div>
+                        <div class="skeleton" style="width:85%;"></div>
+                    </div>
+                </div>
+
+                <!-- KOSDAQ Regime -->
+                <div class="card" id="card-kosdaq-regime">
+                    <div class="card-title"><i class="fas fa-circle-dot" style="color:var(--purple)"></i> KOSDAQ 시장 국면</div>
+                    <div id="kosdaq-regime-content">
+                        <div class="skeleton" style="width:60%;height:36px;margin-bottom:0.75rem;"></div>
+                        <div class="skeleton" style="width:100%;"></div>
+                        <div class="skeleton" style="width:85%;"></div>
+                    </div>
+                </div>
+
+                <!-- FTD / Distribution Day -->
+                <div class="card" id="card-ftd">
+                    <div class="card-title"><i class="fas fa-flag" style="color:var(--gold)"></i> Follow Through Day</div>
+                    <div id="ftd-content">
+                        <div class="skeleton" style="height:60px;"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ── ROW 2: Market Breadth (KOSPI / KOSDAQ) ── -->
+            <div class="dashboard-grid grid-2 mb-3">
+
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-wave-square" style="color:var(--blue)"></i> KOSPI Market Breadth — MA200 상방 비율 (60일)</div>
+                    <div class="breadth-stat-row">
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val up" id="kospi-breadth-val">--%</div>
+                            <div class="breadth-stat-label">현재 MA200↑ 비율</div>
+                        </div>
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val flat" id="kospi-trend-val">-</div>
+                            <div class="breadth-stat-label">60일 추세</div>
+                        </div>
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val flat" id="kospi-interp">-</div>
+                            <div class="breadth-stat-label">해석</div>
+                        </div>
+                    </div>
+                    <div class="breadth-chart-wrap">
+                        <canvas id="kospi-breadth-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-wave-square" style="color:var(--purple)"></i> KOSDAQ Market Breadth — MA200 상방 비율 (60일)</div>
+                    <div class="breadth-stat-row">
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val up" id="kosdaq-breadth-val">--%</div>
+                            <div class="breadth-stat-label">현재 MA200↑ 비율</div>
+                        </div>
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val flat" id="kosdaq-trend-val">-</div>
+                            <div class="breadth-stat-label">60일 추세</div>
+                        </div>
+                        <div class="breadth-stat">
+                            <div class="breadth-stat-val flat" id="kosdaq-interp">-</div>
+                            <div class="breadth-stat-label">해석</div>
+                        </div>
+                    </div>
+                    <div class="breadth-chart-wrap">
+                        <canvas id="kosdaq-breadth-chart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ── ROW 3: Today Leaders + Theme Leaders ── -->
+            <div class="dashboard-grid grid-5-7 mb-3">
+
+                <!-- Theme Leaders -->
+                <div class="card" style="overflow:hidden;">
+                    <div class="card-title"><i class="fas fa-fire" style="color:var(--sideways)"></i> Theme Leaders — 주도 테마 TOP 5</div>
+                    <div id="theme-leaders-content">
+                        <div class="skeleton"></div>
+                        <div class="skeleton" style="width:80%"></div>
+                        <div class="skeleton" style="width:90%"></div>
+                    </div>
+                </div>
+
+                <!-- Today Leaders -->
+                <div class="card" style="overflow:hidden;">
+                    <div class="card-title"><i class="fas fa-bolt" style="color:var(--bull)"></i> Today Leaders — 당일 상승 상위 종목</div>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table" id="today-leaders-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>종목</th>
+                                    <th>시장</th>
+                                    <th class="text-right">현재가</th>
+                                    <th class="text-right">상승률</th>
+                                    <th class="text-right">거래량↑</th>
+                                </tr>
+                            </thead>
+                            <tbody id="today-leaders-tbody">
+                                <tr>
+                                    <td colspan="6">
+                                        <div class="skeleton"></div>
+                                        <div class="skeleton" style="width:70%"></div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ── ROW 4: Supply Demand + VCP ── -->
+            <div class="dashboard-grid grid-2 mb-3">
+
+                <!-- Supply Demand -->
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-arrows-up-down" style="color:var(--cyan)"></i> 수급 분석 — RS+거래량 기반</div>
+                    <div class="supply-tabs">
+                        <button class="supply-tab active" id="tab-foreign" onclick="switchSupplyTab('foreign')">
+                            <i class="fas fa-globe"></i> 외국인 대용 (RS상위)
+                        </button>
+                        <button class="supply-tab" id="tab-institution" onclick="switchSupplyTab('institution')">
+                            <i class="fas fa-building"></i> 기관 대용 (섹터모멘텀)
+                        </button>
+                    </div>
+                    <div id="supply-demand-content">
+                        <div class="skeleton"></div>
+                        <div class="skeleton" style="width:80%"></div>
+                    </div>
+                </div>
+
+                <!-- VCP Patterns -->
+                <div class="card" style="overflow:hidden;">
+                    <div class="card-title"><i class="fas fa-compress-arrows-alt" style="color:var(--purple)"></i> VCP Pattern — 변동성 수축 탐지</div>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>종목</th>
+                                    <th class="text-right">손절</th>
+                                    <th class="text-right">목표</th>
+                                    <th>리스크</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vcp-tbody">
+                                <tr>
+                                    <td colspan="5">
+                                        <div class="skeleton"></div>
+                                        <div class="skeleton" style="width:60%"></div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ── ROW 5: Meta Picks ── -->
+            <div class="dashboard-grid grid-2 mb-3">
+
+                <!-- Short Term Momentum -->
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-rocket" style="color:var(--bear)"></i> Meta Picks — 단기 모멘텀</div>
+                    <p class="text-xs text-muted mb-2" style="padding:0 0.1rem;">복수 전략에서 중복 포착된 단기 급등 후보군</p>
+                    <div id="meta-short-content"></div>
+                </div>
+
+                <!-- Long Term Value / Growth -->
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-shield-halved" style="color:var(--blue)"></i> Meta Picks — 중장기 가치/성장</div>
+                    <p class="text-xs text-muted mb-2" style="padding:0 0.1rem;">다중 알고리즘이 동의하는 우량 중장기 종목</p>
+                    <div id="meta-long-content"></div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ════════════════════════════════════════
+             SCREEN 2: Strategy Screener
+             ════════════════════════════════════════ -->
+        <section id="screener-screen" class="dashboard-screen" style="display:none;">
+            <div class="page-header mb-4">
+                <div>
+                    <h2 class="page-title">Strategy Screener</h2>
+                    <p class="page-subtitle">분야별 탑 퀀트 알고리즘 결과</p>
+                </div>
+                <select id="strategy-select" class="premium-select" onchange="loadStrategy(this.value)">
+                    <option value="sector">주도 섹터 로테이션</option>
+                    <option value="swing">단기 폭발 스윙</option>
+                    <option value="larry">래리 윌리엄스 (변동성 돌파)</option>
+                    <option value="minervini">마크 미너비니 VCP</option>
+                    <option value="zanger">댄 잔거 (수급 돌파)</option>
+                    <option value="oneil">윌리엄 오닐 (CAN SLIM)</option>
+                    <option value="kquant">한국형 소형 가치 퀀트</option>
+                    <option value="ryan">데이빗 라이언 RS돌파</option>
+                </select>
+            </div>
+
+            <div class="card p-0 overflow-hidden">
+                <div style="overflow-x:auto;">
+                    <table class="premium-table">
+                        <thead>
+                            <tr>
+                                <th>RANK</th>
+                                <th>종목</th>
+                                <th>섹터</th>
+                                <th>현재가</th>
+                                <th>ROC 20D</th>
+                                <th>손절 / 목표</th>
+                                <th>리스크</th>
+                                <th>점수</th>
+                            </tr>
+                        </thead>
+                        <tbody id="screener-tbody">
+                            <tr>
+                                <td colspan="8" class="text-center" style="padding:2rem;color:var(--text-secondary);">
+                                    <i class="fas fa-spinner fa-spin"></i> 전략 데이터 로딩 중...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ════════════════════════════════════════
+             SCREEN 3: Backtest
+             ════════════════════════════════════════ -->
+        <section id="backtest-screen" class="dashboard-screen" style="display:none;">
+            <div class="page-header mb-4">
+                <div>
+                    <h2 class="page-title">Backtest Performance</h2>
+                    <p class="page-subtitle">전략별 과거 수익률 및 안정성 검증 리포트</p>
+                </div>
+                <button id="run-backtest-btn" onclick="runBacktest()"
+                    style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:white;border:none;padding:0.7rem 1.5rem;border-radius:0.75rem;font-weight:700;cursor:pointer;font-size:0.9rem;">
+                    <i class="fas fa-play"></i> 백테스트 실행
+                </button>
+            </div>
+            <div id="backtest-list" class="dashboard-grid grid-3"></div>
+        </section>
+
+        <!-- ════════════════════════════════════
+             STOCK DETAIL OVERLAY
+             ════════════════════════════════════ -->
+        <div id="stock-detail-overlay" class="detail-overlay" style="display:none;">
+            <div class="detail-panel">
+                <button class="close-btn" onclick="closeStockDetail()"><i class="fas fa-times"></i></button>
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h2 id="detail-title" style="font-size:1.5rem;font-weight:800;">종목명</h2>
+                        <span id="detail-ticker" class="text-secondary mono" style="font-size:0.85rem;">000000</span>
+                    </div>
+                    <div id="detail-change-badge" class="change-badge up" style="font-size:1rem;padding:0.4rem 0.8rem;"></div>
+                </div>
+
+                <div class="dashboard-grid" style="grid-template-columns:2fr 1fr;gap:1rem;">
+                    <div>
+                        <div id="chart-container" class="glass-inner"></div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <div class="glass-inner">
+                            <h4 class="card-title mb-2">AI Momentum Analysis</h4>
+                            <p id="ai-analysis-content" class="text-sm" style="line-height:1.7;color:var(--text-secondary);">분석 중...</p>
+                        </div>
+                        <div class="glass-inner" style="flex:1;">
+                            <h4 class="card-title mb-2">Snapshot Metrics</h4>
+                            <div id="detail-metrics"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<!-- ════════════════════════════════════════
+     JAVASCRIPT
+     ════════════════════════════════════════ -->
+<script src="/static/js/api.js?v=3.1"></script>
+<script src="/static/js/dashboard.js?v=3.1"></script>
+<script>
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+const screens = ['dashboard-screen', 'screener-screen', 'backtest-screen'];
+const navLinks = document.querySelectorAll('.nav-link[data-screen]');
+
+navLinks.forEach(link => {
+    link.addEventListener('click', e => {
+        e.preventDefault();
+        const targetId = link.dataset.screen;
+        screens.forEach(id => {
+            const el = document.getElementById(id);
+            el.style.display = (id === targetId) ? 'block' : 'none';
+        });
+        navLinks.forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+        if (targetId === 'screener-screen') loadStrategy('sector');
+        if (targetId === 'backtest-screen') loadBacktestResults();
+    });
+});
+
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function regimeClass(r) {
+    if (!r) return 'sideways';
+    return r.toLowerCase();
+}
+
+function regimeIcon(r) {
+    if (r === 'BULL') return '🟢';
+    if (r === 'BEAR') return '🔴';
+    return '🟡';
+}
+
+function renderRegimeCard(data, prefix) {
+    const regime = (data.regime || 'SIDEWAYS');
+    const cls    = regimeClass(regime);
+    const strength = data.strength || 50;
+    const breadth  = data.breadth_pct || 0;
+    const signals  = data.signals || [];
+    const ret20    = data.median_return_20d !== undefined ? data.median_return_20d : null;
+    const ret60    = data.median_return_60d !== undefined ? data.median_return_60d : null;
+    const vol      = data.median_volatility  !== undefined ? data.median_volatility  : null;
+
+    let sigHtml = '';
+    signals.forEach(s => { sigHtml += `<div class="signal-item">${s}</div>`; });
+    if (!sigHtml) sigHtml = '<div class="signal-item text-muted">분석 데이터 없음</div>';
+
+    let statsHtml = '';
+    if (ret20 !== null) statsHtml += `<div class="signal-item">20일 중앙 수익률: <span class="${ret20>=0?'up':'down'}">${ret20.toFixed(2)}%</span></div>`;
+    if (ret60 !== null) statsHtml += `<div class="signal-item">60일 중앙 수익률: <span class="${ret60>=0?'up':'down'}">${ret60.toFixed(2)}%</span></div>`;
+    if (vol   !== null) statsHtml += `<div class="signal-item">평균 변동성(20일): <span class="mono">${vol.toFixed(2)}%</span></div>`;
+
+    return `
+        <div class="flex items-center gap-2 mb-2">
+            <div class="regime-label ${cls}">${regime}</div>
+            <div class="regime-badge ${cls}">확신도 ${strength}%</div>
+        </div>
+        <div class="confidence-bar-wrap">
+            <div class="confidence-bar-label">
+                <span>Market Confidence</span>
+                <span class="mono">${strength}%</span>
+            </div>
+            <div class="confidence-bar">
+                <div class="confidence-bar-fill ${cls}" style="width:${strength}%"></div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 mb-1 mt-2">
+            <span class="text-xs text-secondary">MA200 상방</span>
+            <span class="mono fw-700 ${breadth >= 50 ? 'up' : 'down'}">${breadth}%</span>
+        </div>
+        <div class="signals-list">
+            ${sigHtml}
+            ${statsHtml}
+        </div>
+    `;
+}
+
+function renderFTD(data) {
+    const hasFtd  = data.has_ftd;
+    const distDays = data.distribution_days || 0;
+    const warn     = data.distribution_warning;
+
+    let dots = '';
+    for (let i = 1; i <= 7; i++) {
+        dots += `<span class="dist-dot ${i <= distDays ? 'active' : ''}"></span>`;
+    }
+
+    return `
+        <div class="ftd-status">
+            <div class="ftd-row">
+                <span class="ftd-label"><i class="fas fa-flag-checkered"></i> FTD 존재</span>
+                <span class="ftd-value ${hasFtd ? 'ftd-yes' : 'ftd-no'}">${hasFtd ? '✅ 확인됨' : '❌ 미확인'}</span>
+            </div>
+            <div class="ftd-row">
+                <span class="ftd-label">마지막 FTD</span>
+                <span class="ftd-value mono" style="font-size:0.75rem;">${data.last_ftd_date || '-'}</span>
+            </div>
+            <div class="ftd-row">
+                <span class="ftd-label">Distribution Days</span>
+                <div class="dist-day-counter">${dots}</div>
+            </div>
+            <div class="ftd-row" style="${warn ? 'background:rgba(255,59,92,0.05);' : ''}">
+                <span class="ftd-label ${warn ? 'down' : ''}">${warn ? '⚠️ ' : ''}해석</span>
+                <span class="ftd-value ${warn ? 'ftd-warn' : 'ftd-yes'}" style="font-size:0.72rem;max-width:65%;text-align:right;">${data.interpretation || '-'}</span>
+            </div>
+        </div>
+    `;
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: REGIME SPLIT
+// ═══════════════════════════════════════════
+async function loadRegimeSplit() {
+    try {
+        const res = await fetch('/api/regime/split');
+        const data = await res.json();
+
+        const kospi  = data.kospi  || {};
+        const kosdaq = data.kosdaq || {};
+
+        document.getElementById('kospi-regime-content').innerHTML  = renderRegimeCard(kospi,  'kospi');
+        document.getElementById('kosdaq-regime-content').innerHTML = renderRegimeCard(kosdaq, 'kosdaq');
+
+        // update breadth stats
+        const kb = kospi.breadth_pct;
+        const qb = kosdaq.breadth_pct;
+        if (kb !== undefined) {
+            document.getElementById('kospi-breadth-val').textContent  = kb + '%';
+            document.getElementById('kospi-breadth-val').className     = 'breadth-stat-val ' + (kb >= 50 ? 'up' : 'down');
+            document.getElementById('kospi-interp').textContent        = kb >= 60 ? '强세' : kb >= 45 ? '중립' : '약세';
+            document.getElementById('kospi-interp').className          = 'breadth-stat-val ' + (kb >= 50 ? 'up' : 'down');
+        }
+        if (qb !== undefined) {
+            document.getElementById('kosdaq-breadth-val').textContent  = qb + '%';
+            document.getElementById('kosdaq-breadth-val').className     = 'breadth-stat-val ' + (qb >= 50 ? 'up' : 'down');
+            document.getElementById('kosdaq-interp').textContent        = qb >= 60 ? '強세' : qb >= 45 ? '중립' : '약세';
+            document.getElementById('kosdaq-interp').className          = 'breadth-stat-val ' + (qb >= 50 ? 'up' : 'down');
+        }
+
+        if (data.date) {
+            document.getElementById('data-date').textContent = '기준일: ' + data.date;
+        }
+
+        // Global badge
+        const kospiR  = kospi.regime  || 'SIDEWAYS';
+        const kosdaqR = kosdaq.regime || 'SIDEWAYS';
+        const globalR = (kospiR === 'BULL' && kosdaqR === 'BULL') ? 'BULL'
+                      : (kospiR === 'BEAR' || kosdaqR === 'BEAR') ? 'BEAR' : 'SIDEWAYS';
+        const badge = document.getElementById('regime-global-badge');
+        badge.className = 'regime-badge ' + regimeClass(globalR);
+        badge.innerHTML = `<i class="fas fa-circle-half-stroke"></i><span>${globalR}</span>`;
+
+    } catch(e) {
+        console.error('Regime split error:', e);
+        document.getElementById('kospi-regime-content').innerHTML  = '<p class="text-muted text-xs">데이터 없음</p>';
+        document.getElementById('kosdaq-regime-content').innerHTML = '<p class="text-muted text-xs">데이터 없음</p>';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: FTD INFO
+// ═══════════════════════════════════════════
+async function loadFTDInfo() {
+    try {
+        const res  = await fetch('/api/ftd-info');
+        const data = await res.json();
+        document.getElementById('ftd-content').innerHTML = renderFTD(data);
+    } catch(e) {
+        document.getElementById('ftd-content').innerHTML = '<p class="text-muted text-xs">FTD 데이터 없음</p>';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: BREADTH CHARTS
+// ═══════════════════════════════════════════
+let kospiChart = null, kosdaqChart = null;
+
+function makeChartConfig(color, label) {
+    return {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label,
+                data: [],
+                borderColor: color,
+                backgroundColor: color.replace(')', ', 0.08)').replace('rgb', 'rgba'),
+                fill: true,
+                tension: 0.4,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                borderWidth: 2,
+            }, {
+                label: '50% 기준선',
+                data: [],
+                borderColor: 'rgba(255,255,255,0.1)',
+                borderDash: [4, 4],
+                pointRadius: 0,
+                borderWidth: 1,
+                fill: false,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false }, tooltip: {
+                callbacks: {
+                    label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw?.toFixed(1)}%`
+                }
+            }},
+            scales: {
+                x: { display: false },
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#7B8FA8', font: { size: 10 }, callback: v => v + '%' },
+                    min: 0, max: 100
+                }
+            }
+        }
+    };
+}
+
+function initBreadthCharts() {
+    const kCtx = document.getElementById('kospi-breadth-chart');
+    const qCtx = document.getElementById('kosdaq-breadth-chart');
+    if (kCtx) kospiChart  = new Chart(kCtx.getContext('2d'), makeChartConfig('rgb(79,156,255)', 'KOSPI'));
+    if (qCtx) kosdaqChart = new Chart(qCtx.getContext('2d'), makeChartConfig('rgb(155,114,255)', 'KOSDAQ'));
+}
+
+async function updateBreadthCharts() {
+    try {
+        const res = await fetch('/api/breadth-history');
+        const history = await res.json();
+
+        if (!Array.isArray(history) || history.length === 0) return;
+
+        const labels    = history.map(h => (h.date || '').slice(0, 10));
+        const breadths  = history.map(h => (h.details?.breadth_pct) ?? h.strength ?? 50);
+        const baseline  = history.map(() => 50);
+
+        [kospiChart, kosdaqChart].forEach(c => {
+            if (!c) return;
+            c.data.labels = labels;
+            c.data.datasets[0].data = breadths;
+            c.data.datasets[1].data = baseline;
+            c.update();
+        });
+
+        if (breadths.length >= 2) {
+            const trend = breadths[breadths.length-1] - breadths[Math.max(0, breadths.length-20)];
+            const trendStr = trend > 2 ? '↑ 개선 중' : trend < -2 ? '↓ 악화 중' : '→ 횡보';
+            const cls = trend > 1 ? 'up' : trend < -1 ? 'down' : 'flat';
+            ['kospi-trend-val', 'kosdaq-trend-val'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.textContent = trendStr; el.className = 'breadth-stat-val ' + cls; }
+            });
+        }
+    } catch(e) { console.error('Breadth chart error:', e); }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: TODAY LEADERS
+// ═══════════════════════════════════════════
+async function loadTodayLeaders() {
+    try {
+        const res   = await fetch('/api/today-leaders');
+        const data  = await res.json();
+        const tbody = document.getElementById('today-leaders-tbody');
+
+        if (!Array.isArray(data) || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><i class="fas fa-chart-bar"></i><p>당일 리더 데이터 없음</p></div></td></tr>';
+            return;
+        }
+
+        let html = '';
+        data.forEach((s, i) => {
+            const rank = i + 1;
+            const rankCls = rank===1?'gold':rank===2?'silver':rank===3?'bronze':'';
+            const volBadgeCls = s.VolRatio >= 5 ? 'high' : s.VolRatio >= 2 ? 'mid' : 'low';
+            const mktCls = s.Market === 'KOSPI' ? 'kospi' : 'kosdaq';
+            html += `
+                <tr onclick="showStockDetail('${s.Ticker}')">
+                    <td><span class="rank-num ${rankCls}">${rank}</span></td>
+                    <td>
+                        <div class="stock-name-cell">
+                            <span class="stock-name">${s.Name || s.Ticker}</span>
+                            <span class="stock-ticker">${s.Ticker}</span>
+                        </div>
+                    </td>
+                    <td><span class="market-badge ${mktCls}">${s.Market || '-'}</span></td>
+                    <td class="num text-right">${s.Close.toLocaleString()}원</td>
+                    <td class="text-right"><span class="change-badge up">+${s.Change.toFixed(2)}%</span></td>
+                    <td class="text-right"><span class="vol-badge ${volBadgeCls}">×${s.VolRatio}</span></td>
+                </tr>`;
+        });
+        tbody.innerHTML = html;
+    } catch(e) {
+        console.error('Today leaders error:', e);
+        document.getElementById('today-leaders-tbody').innerHTML = '<tr><td colspan="6"><p class="text-muted text-xs" style="padding:1rem;">데이터 로드 실패</p></td></tr>';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: THEME LEADERS
+// ═══════════════════════════════════════════
+async function loadThemeLeaders() {
+    try {
+        const res  = await fetch('/api/theme-leaders');
+        const data = await res.json();
+        const el   = document.getElementById('theme-leaders-content');
+
+        if (!Array.isArray(data) || data.length === 0) {
+            el.innerHTML = '<div class="empty-state"><i class="fas fa-layer-group"></i><p>테마 데이터 없음</p></div>';
+            return;
+        }
+
+        const themeColors = ['#4F9CFF','#9B72FF','#00C896','#FFA53B','#FF3B5C'];
+        let html = '';
+        data.forEach((t, i) => {
+            const col = themeColors[i % themeColors.length];
+            const stockChips = (t.stocks || []).map(s =>
+                `<span class="theme-stock-chip" onclick="showStockDetail('${s.Ticker}')">
+                    ${s.Name}
+                    <span class="roc">${s.ROC_20||''}</span>
+                </span>`
+            ).join('');
+            html += `
+                <div class="theme-card">
+                    <div class="theme-header">
+                        <span class="theme-name" style="color:${col}"><i class="fas fa-hashtag" style="font-size:0.7rem;margin-right:0.3rem;"></i>${t.theme}</span>
+                        <span class="theme-score">RS ${t.avg_score}</span>
+                    </div>
+                    <div class="theme-stocks">${stockChips}</div>
+                </div>`;
+        });
+        el.innerHTML = html;
+    } catch(e) {
+        document.getElementById('theme-leaders-content').innerHTML = '<div class="empty-state"><i class="fas fa-layer-group"></i><p>로드 실패</p></div>';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: SUPPLY DEMAND
+// ═══════════════════════════════════════════
+let supplyData = null;
+
+async function loadSupplyDemand() {
+    try {
+        const res = await fetch('/api/supply-demand');
+        supplyData = await res.json();
+        renderSupplyTab('foreign');
+    } catch(e) { console.error('Supply demand error:', e); }
+}
+
+function switchSupplyTab(tab) {
+    document.getElementById('tab-foreign').classList.toggle('active', tab === 'foreign');
+    document.getElementById('tab-institution').classList.toggle('active', tab === 'institution');
+    renderSupplyTab(tab);
+}
+
+function renderSupplyTab(tab) {
+    const el    = document.getElementById('supply-demand-content');
+    if (!supplyData) { el.innerHTML = '<div class="skeleton"></div>'; return; }
+    const stocks = tab === 'foreign' ? supplyData.foreign_proxy : supplyData.institution_proxy;
+    if (!stocks || stocks.length === 0) {
+        el.innerHTML = '<div class="empty-state"><i class="fas fa-arrows-up-down"></i><p>수급 데이터 없음</p></div>';
+        return;
+    }
+    let html = '<table class="data-table"><thead><tr><th>#</th><th>종목</th><th>섹터</th><th class="text-right">점수</th><th class="text-right">ROC 20D</th></tr></thead><tbody>';
+    stocks.forEach((s, i) => {
+        const roc = s.ROC_20 || '';
+        const scoreN = parseFloat(s.Score) || 0;
+        const scoreCls = scoreN > 50 ? 'high' : scoreN > 20 ? 'mid' : 'low';
+        html += `
+            <tr onclick="showStockDetail('${s.Ticker}')">
+                <td><span class="rank-num ${i<3?['gold','silver','bronze'][i]:''}">${i+1}</span></td>
+                <td><div class="stock-name-cell"><span class="stock-name">${s.Name}</span><span class="stock-ticker">${s.Ticker}</span></div></td>
+                <td><span class="sector-pill">${s.Sector||'기타'}</span></td>
+                <td class="text-right"><span class="score-badge ${scoreCls}">${scoreN.toFixed(0)}</span></td>
+                <td class="text-right mono text-sm ${roc.startsWith('-')?'down':'up'}">${roc}</td>
+            </tr>`;
+    });
+    html += '</tbody></table>';
+    el.innerHTML = html;
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: VCP PATTERNS
+// ═══════════════════════════════════════════
+async function loadVCP() {
+    try {
+        const res  = await fetch('/api/strategy/minervini');
+        const data = await res.json();
+        const stocks = data.stocks || [];
+        const tbody = document.getElementById('vcp-tbody');
+
+        if (stocks.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fas fa-compress-arrows-alt"></i><p>탐지된 VCP 패턴 없음</p></div></td></tr>';
+            return;
+        }
+
+        let html = '';
+        stocks.slice(0, 10).forEach((s, i) => {
+            const riskLvl = s.Risk_Level || 'MEDIUM';
+            const riskCls = riskLvl === 'LOW' ? 'low' : riskLvl === 'HIGH' ? 'high' : 'mid';
+            const stopPct = s.Stop_Pct !== undefined ? s.Stop_Pct.toFixed(1) : '-';
+            const tgtPct  = s.Target_Pct !== undefined ? s.Target_Pct.toFixed(1) : '-';
+            html += `
+                <tr onclick="showStockDetail('${s.Ticker}')">
+                    <td><span class="rank-num ${i<3?['gold','silver','bronze'][i]:''}">${i+1}</span></td>
+                    <td><div class="stock-name-cell"><span class="stock-name">${s.Name}</span><span class="stock-ticker">${s.Ticker}</span></div></td>
+                    <td class="num down">${stopPct}%</td>
+                    <td class="num up">+${tgtPct}%</td>
+                    <td><span class="vcp-badge ${riskCls}">${riskLvl}</span></td>
+                </tr>`;
+        });
+        tbody.innerHTML = html;
+    } catch(e) { console.error('VCP error:', e); }
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: META PICKS
+// ═══════════════════════════════════════════
+async function loadMetaPicks() {
+    try {
+        const res  = await fetch('/api/strategy/sector'); // fallback: regime endpoint
+        // Use the pre-rendered template data (passed via Jinja2)
+        renderMetaPicks();
+    } catch(e) {}
+}
+
+function renderMetaPicks() {
+    // Data from Jinja2 template
+    const meta = {{ meta | tojson }};
+    const regime = {{ regime | tojson }};
+
+    function renderList(items, el) {
+        if (!items || items.length === 0) {
+            el.innerHTML = '<div class="empty-state"><i class="fas fa-magnifying-glass"></i><p>후보 종목 없음<br><small class="text-muted">시장 국면: ' + (regime.regime||'?') + '</small></p></div>';
+            return;
+        }
+        let html = '';
+        items.forEach(s => {
+            const reasons = (s.Reasons || []).map(r => `<span class="reason-tag">${r}</span>`).join('');
+            html += `
+                <div class="meta-pick-item" onclick="showStockDetail('${s.Ticker}')">
+                    <div class="meta-pick-header">
+                        <span class="meta-pick-name">${s.Name}</span>
+                        <span class="meta-pick-score">${s.Score}점</span>
+                    </div>
+                    <div class="meta-pick-reasons">${reasons}</div>
+                    <div class="meta-pick-sector">${s.Sector||''} · ${s.Ticker}</div>
+                </div>`;
+        });
+        el.innerHTML = html;
+    }
+
+    renderList(meta.short_term, document.getElementById('meta-short-content'));
+    renderList(meta.long_term,  document.getElementById('meta-long-content'));
+
+    // Global regime badge update (from JSON)
+    const r = regime.regime || 'SIDEWAYS';
+    const badge = document.getElementById('regime-global-badge');
+    badge.className = 'regime-badge ' + (r === 'BULL' ? 'bull' : r === 'BEAR' ? 'bear' : 'sideways');
+    badge.innerHTML = `<i class="fas fa-circle-half-stroke"></i><span>${r}</span>`;
+}
+
+
+// ═══════════════════════════════════════════
+// LOAD: STRATEGY SCREENER (Screen 2)
+// ═══════════════════════════════════════════
+async function loadStrategy(name) {
+    const tbody = document.getElementById('screener-tbody');
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center" style="padding:2rem;"><i class="fas fa-spinner fa-spin"></i> 로딩 중...</td></tr>';
+    try {
+        const res  = await fetch(`/api/strategy/${name}`);
+        const data = await res.json();
+        const stocks = data.stocks || [];
+
+        if (stocks.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center" style="padding:2rem;color:var(--text-muted);">결과 없음</td></tr>';
+            return;
+        }
+
+        let html = '';
+        stocks.forEach((s, i) => {
+            const rocVal = typeof s.ROC_20 === 'string' ? parseFloat(s.ROC_20.replace(/[^0-9.-]/g, '')) : s.ROC_20;
+            const rocStr = isNaN(rocVal) ? '-' : rocVal.toFixed(1) + '%';
+            
+            const riskLvl = s.Risk_Level || '-';
+            const riskCls = riskLvl === 'LOW' ? 'low' : riskLvl === 'HIGH' ? 'high' : 'mid';
+            
+            const stopVal = typeof s.ATR_Stop === 'string' ? parseFloat(s.ATR_Stop.replace(/[^0-9.-]/g, '')) : s.ATR_Stop;
+            const tgtVal  = typeof s.ATR_Target === 'string' ? parseFloat(s.ATR_Target.replace(/[^0-9.-]/g, '')) : s.ATR_Target;
+            const stop = isNaN(stopVal) ? (s.Stop_Loss || '-') : stopVal.toLocaleString();
+            const tgt  = isNaN(tgtVal) ? '-' : tgtVal.toLocaleString();
+            
+            const score = parseFloat(s.Score) || 0;
+            const scoreCls = score > 50 ? 'high' : score > 20 ? 'mid' : 'low';
+            
+            // 현재가 파싱 (문자열인 경우 단위 제거 후 숫자로)
+            const closeVal = typeof s.Close === 'string' ? parseFloat(s.Close.replace(/[^0-9.-]/g, '')) : s.Close;
+            const closeStr = isNaN(closeVal) ? (s.Value1 || '-') : closeVal.toLocaleString() + '원';
+
+            html += `
+                <tr onclick="showStockDetail('${s.Ticker}')">
+                    <td><span class="rank-num ${i<3?['gold','silver','bronze'][i]:''}">${s.Rank||i+1}</span></td>
+                    <td><div class="stock-name-cell"><span class="stock-name">${s.Name}</span><span class="stock-ticker">${s.Ticker}</span></div></td>
+                    <td><span class="sector-pill">${(s.Sector||'').slice(0,14)}</span></td>
+                    <td class="num mono">${closeStr}</td>
+                    <td class="num ${rocStr.startsWith('-')?'down':'up'}">${rocStr}</td>
+                    <td class="num mono text-xs"><span class="down">${stop}</span> / <span class="up">${tgt}</span></td>
+                    <td><span class="score-badge ${riskCls}">${riskLvl}</span></td>
+                    <td><span class="score-badge ${scoreCls}">${score.toFixed(0)}</span></td>
+                </tr>`;
+        });
+        tbody.innerHTML = html;
+    } catch(e) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center" style="padding:2rem;color:var(--text-muted);">로드 실패</td></tr>';
+    }
+}
+
+document.getElementById('strategy-select')?.addEventListener('change', e => loadStrategy(e.target.value));
+
+
+// ═══════════════════════════════════════════
+// LOAD: BACKTEST
+// ═══════════════════════════════════════════
+async function loadBacktestResults() {
+    try {
+        const res  = await fetch('/api/backtest-results');
+        const data = await res.json();
+        const el   = document.getElementById('backtest-list');
+        if (!data || data.length === 0) {
+            el.innerHTML = '<div style="grid-column:span 3;"><div class="empty-state"><i class="fas fa-chart-bar"></i><p>백테스트 결과 없음<br><small>상단 버튼으로 실행하세요</small></p></div></div>';
+            return;
+        }
+        // 날짜별로 그룹핑
+        const byDate = {};
+        data.forEach(d => {
+            const dt = d.test_date || 'unknown';
+            if (!byDate[dt]) byDate[dt] = [];
+            byDate[dt].push(d);
+        });
+
+        let html = '';
+        Object.keys(byDate).sort().reverse().forEach(dt => {
+            const strategies = byDate[dt];
+            html += `<div class="card" style="grid-column:span 3;">
+                <div class="card-title" style="font-size:1rem;margin-bottom:0.8rem;">📅 ${dt} 백테스트 리포트</div>
+                <div class="dashboard-grid grid-3" style="gap:0.75rem;">`;
+            strategies.forEach(d => {
+                const wr = d.hit_rate != null ? d.hit_rate.toFixed(1) : '-';
+                const avgReturn = d.avg_roi != null ? (d.avg_roi > 0 ? '+' : '') + d.avg_roi.toFixed(2) + '%' : '-';
+                const strategyName = (d.strategy || 'UNKNOWN').toUpperCase();
+                const colorClass = d.avg_roi > 0 ? 'bull' : (d.avg_roi < 0 ? 'bear' : 'muted');
+
+                let paramDesc = "익절 +30% | 손절 -7% | 최대 15거래일";
+                if (strategyName.includes("LONG")) {
+                    paramDesc = "익절 +50% | 손절 -15% | 최대 60거래일";
+                }
+
+                // 청산 사유 미니 집계
+                const details = d.details || [];
+                const nTP  = details.filter(r => r.exit_reason && r.exit_reason.includes('익절')).length;
+                const nSL  = details.filter(r => r.exit_reason && r.exit_reason.includes('손절')).length;
+                const nTime = details.filter(r => !r.exit_reason || r.exit_reason.includes('시간')).length;
+
+                // 개별 종목 상세 테이블
+                let detailRows = '';
+                details.forEach(r => {
+                    const rc = r.roi > 0 ? 'bull' : 'bear';
+                    const badge = r.exit_reason
+                        ? (r.exit_reason.includes('익절') ? '🟢 익절' : r.exit_reason.includes('손절') ? '🔴 손절' : '⏱ 시간')
+                        : '⏱ 시간';
+                    detailRows += `<tr>
+                        <td class="mono" style="font-size:0.72rem;">${r.ticker}</td>
+                        <td style="font-size:0.72rem;">${badge}</td>
+                        <td class="mono" style="font-size:0.72rem;color:var(--${rc});">${r.roi > 0 ? '+' : ''}${r.roi}%</td>
+                        <td class="mono text-muted" style="font-size:0.7rem;">${(r.exit_day || '').slice(5)}</td>
+                    </tr>`;
+                });
+
+                html += `<div class="glass-inner" style="padding:0.9rem;">
+                    <div style="font-weight:700;font-size:0.85rem;margin-bottom:0.1rem;">${strategyName} <span class="text-xs text-muted">(${details.length}종목)</span></div>
+                    <div class="text-xs text-muted" style="margin-bottom:0.8rem;">${paramDesc}</div>
+                    <div style="font-size:1.6rem;font-weight:800;color:var(--${colorClass});line-height:1;">${wr}%</div>
+                    <div class="text-xs text-muted" style="margin-bottom:0.5rem;">평균수익 <span style="color:var(--${colorClass});">${avgReturn}</span></div>
+                    <div class="text-xs" style="display:flex;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap;">
+                        <span style="color:var(--bull);">🟢 익절 ${nTP}</span>
+                        <span style="color:var(--bear);">🔴 손절 ${nSL}</span>
+                        <span style="color:var(--text-muted);">⏱ 시간 ${nTime}</span>
+                    </div>
+                    ${detailRows ? `<table style="width:100%;border-collapse:collapse;">
+                        <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.08);">
+                            <th style="text-align:left;font-size:0.7rem;color:var(--text-muted);padding:0.1rem 0;">종목</th>
+                            <th style="text-align:left;font-size:0.7rem;color:var(--text-muted);">청산</th>
+                            <th style="text-align:right;font-size:0.7rem;color:var(--text-muted);">수익률</th>
+                            <th style="text-align:right;font-size:0.7rem;color:var(--text-muted);">날짜</th>
+                        </tr></thead>
+                        <tbody>${detailRows}</tbody>
+                    </table>` : '<div class="text-xs text-muted">종목 없음</div>'}
+                </div>`;
+            });
+            html += '</div></div>';
+        });
+        el.innerHTML = html;
+    } catch(e) {}
+}
+
+async function runBacktest() {
+    const btn = document.getElementById('run-backtest-btn');
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 실행 중...';
+    try {
+        await fetch('/api/run-backtest', { method: 'POST' });
+        await loadBacktestResults();
+    } finally {
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-play"></i> 백테스트 실행';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// STOCK DETAIL OVERLAY
+// ═══════════════════════════════════════════
+async function showStockDetail(ticker) {
+    const overlay = document.getElementById('stock-detail-overlay');
+    overlay.style.display = 'flex';
+    document.getElementById('ai-analysis-content').textContent = '분석 중...';
+    document.getElementById('detail-metrics').innerHTML = '';
+
+    try {
+        const data = await window.API.getStockDetail(ticker);
+        document.getElementById('detail-title').textContent = data.name || ticker;
+        document.getElementById('detail-ticker').textContent = data.ticker;
+
+        const changeVal = data.metrics?.['등락률'] || '';
+        const changeBadge = document.getElementById('detail-change-badge');
+        changeBadge.textContent = changeVal;
+        changeBadge.className = 'change-badge ' + (changeVal.startsWith('-') ? 'down' : 'up');
+
+        document.getElementById('ai-analysis-content').textContent = data.ai_analysis || '분석 데이터 없음';
+
+        let mHtml = '';
+        if (data.metrics) {
+            for (const [k, v] of Object.entries(data.metrics)) {
+                mHtml += `<div class="flex justify-between mb-1 text-xs">
+                    <span class="text-secondary">${k}</span>
+                    <span class="fw-700 mono">${v}</span>
+                </div>`;
+            }
+        }
+        document.getElementById('detail-metrics').innerHTML = mHtml || '데이터 없음';
+
+        setTimeout(() => {
+            if (window.initStockChart) window.initStockChart(ticker, 'chart-container');
+        }, 200);
+    } catch(e) { console.error('Detail error:', e); }
+}
+
+function closeStockDetail() {
+    document.getElementById('stock-detail-overlay').style.display = 'none';
+}
+
+
+// ═══════════════════════════════════════════
+// STATUS POLLING
+// ═══════════════════════════════════════════
+async function pollStatus() {
+    try {
+        const res  = await fetch('/api/status');
+        const data = await res.json();
+        const dot  = document.getElementById('update-dot');
+        const text = document.getElementById('update-status');
+
+        if (data.is_updating) {
+            dot.className  = 'pulse-dot updating';
+            text.textContent = '데이터 업데이트 중...';
+        } else if (data.strategy_is_fresh) {
+            dot.className  = 'pulse-dot';
+            text.textContent = '데이터 최신 (' + (data.strategy_date || '').slice(0,10) + ')';
+        } else {
+            dot.className  = 'pulse-dot error';
+            text.textContent = '데이터 만료 (' + (data.strategy_date || '구버전') + ')';
+        }
+    } catch(e) {}
+}
+
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+    // Charts first (no async needed)
+    initBreadthCharts();
+
+    // Initial meta picks from Jinja template data
+    renderMetaPicks();
+
+    // Parallel API calls
+    await Promise.allSettled([
+        loadRegimeSplit(),
+        loadFTDInfo(),
+        updateBreadthCharts(),
+        loadTodayLeaders(),
+        loadThemeLeaders(),
+        loadSupplyDemand(),
+        loadVCP(),
+    ]);
+
+    // Status polling every 30s
+    pollStatus();
+    setInterval(pollStatus, 30000);
+});
+</script>
+
+</body>
+</html>

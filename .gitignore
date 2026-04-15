@@ -1,0 +1,17 @@
+# Data files
+data/
+*.db
+*.csv
+*.parquet
+*.json
+
+# Envs
+.env
+.venv/
+__pycache__/
+*.pyc
+
+# IDEs
+.idea/
+.vscode/
+.DS_Store
