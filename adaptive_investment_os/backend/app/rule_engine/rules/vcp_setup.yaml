@@ -1,0 +1,17 @@
+metadata:
+  name: "vcp_setup"
+  description: "Volatility Contraction Pattern setup with Volume Dry-Up"
+  version: "6.0"
+constraints:
+  - column: "vcp_count"
+    operator: "gte"
+    value_type: "constant"
+    value: 2
+  - column: "volume_dryup"
+    operator: "eq"
+    value_type: "constant"
+    value: true
+  - column: "rs_score"
+    operator: "gte"
+    value_type: "constant"
+    value: 70.0

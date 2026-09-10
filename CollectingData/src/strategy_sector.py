@@ -156,11 +156,19 @@ def run_strategy():
         atr_val = float(row.get("ATR_14", 0))
         stops = calc_atr_stops(close_val, atr_val)
         
+        # 원본 숫자 복사 (프론트엔드용)
+        item["Close_Num"] = close_val
+        item["Score"] = round(float(row["Momentum_Score"]) * 100, 2)
+        
+        # ATR 및 기타 계산값
         item["ATR_Stop"]   = stops["atr_stop"]
         item["ATR_Target"] = stops["atr_target"]
         item["Stop_Pct"]   = stops["stop_pct"]
         item["Target_Pct"] = stops["target_pct"]
-        item["Score"]      = round(float(row["Momentum_Score"]) * 100, 1)
+        
+        # 화면 표시용 포맷팅 필드 추가
+        item["ROC_20_Str"] = f"{float(row['ROC_20'])*100:.2f}%"
+        item["ROC_5"]      = f"{float(row.get('ROC_5', 0))*100:.2f}%"
         
         # Risk Level 산출 (ATR/Close 비율 기준)
         if atr_val > 0 and close_val > 0:
@@ -181,40 +189,20 @@ def run_strategy():
     excel_path = os.path.join(save_dir, "sector_rotation_top30.xlsx")
     json_path = os.path.join(save_dir, "sector_rotation_top30.json")
 
-    # JSON 저장 (Raw Numeric)
+    # JSON 저장 (Raw Numeric + formatted helpers)
     df_out.reset_index().to_json(json_path, orient="records", force_ascii=False)
 
     # Excel 저장 (포맷팅 적용)
     df_excel = df_out.copy()
-    df_excel["Close"]    = df_excel["Close"].apply(lambda x: f"{x:,.0f} 원")
-    df_excel["ROC_20"]   = df_excel["ROC_20"].apply(lambda x: f"{x*100:.2f}%")
-    df_excel["ATR_Stop"] = df_excel["ATR_Stop"].apply(lambda x: f"{x:,.0f} 원")
+    df_excel["Close"]      = df_excel["Close"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
+    df_excel["ROC_20"]     = df_excel["ROC_20"].apply(lambda x: f"{x*100:.2f}%" if pd.notna(x) else "-")
+    df_excel["ATR_Stop"]   = df_excel["ATR_Stop"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
+    df_excel["ATR_Target"] = df_excel["ATR_Target"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
+    df_excel["High_52W"]   = df_excel["High_52W"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
+    df_excel["Low_52W"]    = df_excel["Low_52W"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
     df_excel.to_excel(excel_path)
     
     print(f"✅ 섹터 순환매 저장 완료: {json_path}")
-
-if __name__ == "__main__":
-    run_strategy()�기서는 호환성을 위해 원본 필드 유지 전략 취함.
-    
-    # 원본 숫자 복사 (프론트엔드용)
-    df_pd["Close_Num"] = df_pd["Close"]
-    df_pd["Score"]     = df_pd["Momentum_Score"].apply(lambda x: round(x * 100, 2))
-    
-    # 기존 필드는 엑셀/화면 표시용 문자열로 변환
-    df_pd["Close"]      = df_pd["Close"].apply(lambda x: f"{x:,.0f} 원")
-    df_pd["ROC_20_Str"] = df_pd["ROC_20"].apply(lambda x: f"{x*100:.2f}%")
-    df_pd["ROC_5"]      = df_pd["ROC_5"].apply(lambda x: f"{x*100:.2f}%")
-    df_pd["High_52W"]   = df_pd["High_52W"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
-    df_pd["Low_52W"]    = df_pd["Low_52W"].apply(lambda x: f"{x:,.0f} 원" if pd.notna(x) else "-")
-    
-    df_pd.index = range(1, len(df_pd) + 1)
-    df_pd.index.name = "Rank"
-    
-    df_pd.to_excel(excel_path)
-    df_pd.reset_index().to_json(json_path, orient="records", force_ascii=False)
-    
-    print("\n🚀 [Top 주도 섹터 내 찐 대장주(재무검증) 베스트 30 리스트 추출 완료]")
-    print(f"✅ 엑셀 및 웹앱용 JSON 저장 완료:\n  ▶ {excel_path}\n  ▶ {json_path}")
 
 if __name__ == "__main__":
     run_strategy()

@@ -1,0 +1,9 @@
+metadata:
+  name: "all_stocks"
+  description: "Show all stocks with moderate momentum (RS Score >= 40)"
+  version: "6.0"
+constraints:
+  - column: "rs_score"
+    operator: "gte"
+    value_type: "constant"
+    value: 40.0

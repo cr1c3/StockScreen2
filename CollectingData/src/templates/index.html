@@ -73,7 +73,7 @@
             </div>
 
             <!-- ── ROW 1: Market Regime (KOSPI / KOSDAQ / FTD) ── -->
-            <div class="dashboard-grid grid-3 mb-3">
+            <div class="dashboard-grid grid-4 mb-3">
 
                 <!-- KOSPI Regime -->
                 <div class="card" id="card-kospi-regime">
@@ -103,50 +103,82 @@
                     </div>
                 </div>
 
+                <!-- Global Market & VIX Risk -->
+                <div class="card" id="card-global-regime">
+                    <div class="card-title"><i class="fas fa-globe" style="color:var(--teal)"></i> 글로벌 시황 & VIX 리스크</div>
+                    <div id="global-regime-content">
+                        <div class="skeleton" style="width:60%;height:36px;margin-bottom:0.75rem;"></div>
+                        <div class="skeleton" style="width:100%;"></div>
+                        <div class="skeleton" style="width:85%;"></div>
+                    </div>
+                </div>
+
             </div>
 
             <!-- ── ROW 2: Market Breadth (KOSPI / KOSDAQ) ── -->
             <div class="dashboard-grid grid-2 mb-3">
 
                 <div class="card">
-                    <div class="card-title"><i class="fas fa-wave-square" style="color:var(--blue)"></i> KOSPI Market Breadth — MA200 상방 비율 (60일)</div>
-                    <div class="breadth-stat-row">
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val up" id="kospi-breadth-val">--%</div>
-                            <div class="breadth-stat-label">현재 MA200↑ 비율</div>
-                        </div>
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val flat" id="kospi-trend-val">-</div>
-                            <div class="breadth-stat-label">60일 추세</div>
-                        </div>
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val flat" id="kospi-interp">-</div>
-                            <div class="breadth-stat-label">해석</div>
+                    <div class="breadth-card-header">
+                        <div class="card-title"><i class="fas fa-wave-square" style="color:var(--blue)"></i> MA200 상방 비율 트렌드</div>
+                        <div class="breadth-card-summary">
+                            <div class="breadth-summary-item main">
+                                <span class="breadth-summary-label">현재 비율</span>
+                                <span class="breadth-summary-value up" id="kospi-breadth-val">--%</span>
+                            </div>
+                            <div class="breadth-summary-item">
+                                <span class="breadth-summary-label">60일 평균</span>
+                                <span class="breadth-summary-value flat" id="kospi-breadth-avg">--%</span>
+                            </div>
+                            <div class="breadth-summary-item">
+                                <span class="breadth-summary-label">일일 변동</span>
+                                <span class="breadth-summary-value flat" id="kospi-daily-delta">--</span>
+                            </div>
                         </div>
                     </div>
                     <div class="breadth-chart-wrap">
                         <canvas id="kospi-breadth-chart"></canvas>
+                        <div class="breadth-range-tag">정상 범위 (40~60)</div>
+                    </div>
+                    <div class="breadth-bar-wrap">
+                        <div class="breadth-bar-label">모멘텀 (일일 변동)</div>
+                        <canvas id="kospi-breadth-bar" height="40"></canvas>
+                        <div class="breadth-bar-footer">
+                            <span>60일 전</span>
+                            <span>오늘</span>
+                        </div>
                     </div>
                 </div>
 
                 <div class="card">
-                    <div class="card-title"><i class="fas fa-wave-square" style="color:var(--purple)"></i> KOSDAQ Market Breadth — MA200 상방 비율 (60일)</div>
-                    <div class="breadth-stat-row">
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val up" id="kosdaq-breadth-val">--%</div>
-                            <div class="breadth-stat-label">현재 MA200↑ 비율</div>
-                        </div>
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val flat" id="kosdaq-trend-val">-</div>
-                            <div class="breadth-stat-label">60일 추세</div>
-                        </div>
-                        <div class="breadth-stat">
-                            <div class="breadth-stat-val flat" id="kosdaq-interp">-</div>
-                            <div class="breadth-stat-label">해석</div>
+                    <div class="breadth-card-header">
+                        <div class="card-title"><i class="fas fa-wave-square" style="color:var(--purple)"></i> MA200 상방 비율 트렌드</div>
+                        <div class="breadth-card-summary">
+                            <div class="breadth-summary-item main">
+                                <span class="breadth-summary-label">현재 비율</span>
+                                <span class="breadth-summary-value up" id="kosdaq-breadth-val">--%</span>
+                            </div>
+                            <div class="breadth-summary-item">
+                                <span class="breadth-summary-label">60일 평균</span>
+                                <span class="breadth-summary-value flat" id="kosdaq-breadth-avg">--%</span>
+                            </div>
+                            <div class="breadth-summary-item">
+                                <span class="breadth-summary-label">일일 변동</span>
+                                <span class="breadth-summary-value flat" id="kosdaq-daily-delta">--</span>
+                            </div>
                         </div>
                     </div>
                     <div class="breadth-chart-wrap">
                         <canvas id="kosdaq-breadth-chart"></canvas>
+                        <div class="breadth-range-tag">정상 범위 (40~60)</div>
+                    </div>
+                    <div class="breadth-bar-wrap">
+                        <div class="breadth-bar-label">모멘텀 (일일 변동)</div>
+                        <canvas id="kosdaq-breadth-bar" height="40"></canvas>
+                        <div class="breadth-bar-footer">
+                            <span>60일 전</span>
+                            <span>오늘</span>
+                        </div>
                     </div>
                 </div>
 
@@ -167,7 +199,7 @@
 
                 <!-- Today Leaders -->
                 <div class="card" style="overflow:hidden;">
-                    <div class="card-title"><i class="fas fa-bolt" style="color:var(--bull)"></i> Today Leaders — 당일 상승 상위 종목</div>
+                    <div class="card-title"><i class="fas fa-bolt" style="color:var(--bull)"></i> Today Leaders — 당일 상승 상위 종목 (20% 이상)</div>
                     <div style="overflow-x:auto;">
                         <table class="data-table" id="today-leaders-table">
                             <thead>
@@ -273,14 +305,8 @@
                     <p class="page-subtitle">분야별 탑 퀀트 알고리즘 결과</p>
                 </div>
                 <select id="strategy-select" class="premium-select" onchange="loadStrategy(this.value)">
-                    <option value="sector">주도 섹터 로테이션</option>
-                    <option value="swing">단기 폭발 스윙</option>
-                    <option value="larry">래리 윌리엄스 (변동성 돌파)</option>
                     <option value="minervini">마크 미너비니 VCP</option>
-                    <option value="zanger">댄 잔거 (수급 돌파)</option>
-                    <option value="oneil">윌리엄 오닐 (CAN SLIM)</option>
-                    <option value="kquant">한국형 소형 가치 퀀트</option>
-                    <option value="ryan">데이빗 라이언 RS돌파</option>
+                    <option value="stage_transition">한국형 Stage1→2 전환 스캐너</option>
                 </select>
             </div>
 
@@ -315,17 +341,108 @@
              SCREEN 3: Backtest
              ════════════════════════════════════════ -->
         <section id="backtest-screen" class="dashboard-screen" style="display:none;">
-            <div class="page-header mb-4">
-                <div>
-                    <h2 class="page-title">Backtest Performance</h2>
-                    <p class="page-subtitle">전략별 과거 수익률 및 안정성 검증 리포트</p>
-                </div>
-                <button id="run-backtest-btn" onclick="runBacktest()"
-                    style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:white;border:none;padding:0.7rem 1.5rem;border-radius:0.75rem;font-weight:700;cursor:pointer;font-size:0.9rem;">
-                    <i class="fas fa-play"></i> 백테스트 실행
+            <!-- Tab Switcher -->
+            <div class="supply-tabs mb-4" style="max-width: fit-content;">
+                <button class="supply-tab active" id="tab-backtest-individual" onclick="switchBacktestTab('individual')">
+                    <i class="fas fa-list-ol"></i> 개별 종목 백테스트
+                </button>
+                <button class="supply-tab" id="tab-backtest-portfolio" onclick="switchBacktestTab('portfolio')">
+                    <i class="fas fa-wallet"></i> 포트폴리오 리밸런싱 백테스트 (Active Fund)
                 </button>
             </div>
-            <div id="backtest-list" class="dashboard-grid grid-3"></div>
+
+            <!-- SECTION 1: Individual Backtests -->
+            <div id="backtest-individual-section">
+                <div class="page-header mb-4">
+                    <div>
+                        <h2 class="page-title">Backtest Performance</h2>
+                        <p class="page-subtitle">전략별 과거 수익률 및 안정성 검증 리포트</p>
+                    </div>
+                    <button id="run-backtest-btn" onclick="runBacktest()"
+                        style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:white;border:none;padding:0.7rem 1.5rem;border-radius:0.75rem;font-weight:700;cursor:pointer;font-size:0.9rem;">
+                        <i class="fas fa-play"></i> 백테스트 실행
+                    </button>
+                </div>
+                <div id="backtest-list" class="dashboard-grid grid-3"></div>
+            </div>
+
+            <!-- SECTION 2: Portfolio Active Fund Backtest -->
+            <div id="backtest-portfolio-section" style="display:none;">
+                <div class="page-header mb-4">
+                    <div>
+                        <h2 class="page-title">Active Fund Portfolio Backtest</h2>
+                        <p class="page-subtitle">1억 원의 자금으로 상위 10종목 포트폴리오를 연속 리밸런싱 운용 시뮬레이션 (최근 1년)</p>
+                    </div>
+                    <div class="flex gap-2 items-center">
+                        <select id="fund-strategy-select" class="premium-select" style="padding:0.6rem 1.2rem;" onchange="loadActiveFundResults()">
+                            <option value="minervini">마크 미너비니 VCP (변동성 수축)</option>
+                            <option value="oneil">윌리엄 오닐 CANSLIM</option>
+                            <option value="ryan">데이빗 라이언 RS돌파</option>
+                        </select>
+                        <button id="run-fund-btn" onclick="runActiveFund()"
+                            style="background:linear-gradient(135deg,#10b981,#059669);color:white;border:none;padding:0.7rem 1.5rem;border-radius:0.75rem;font-weight:700;cursor:pointer;font-size:0.9rem;">
+                            <i class="fas fa-play"></i> 시뮬레이션 실행
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 펀드 요약 카드들 -->
+                <div class="dashboard-grid mb-3" id="fund-summary-cards" style="display:none; gap:0.75rem; grid-template-columns: repeat(6, 1fr);">
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">총 수익률</span>
+                        <span id="fund-return" class="mono text-2xl font-bold bull" style="font-size: 1.5rem; font-weight: 800;">+0.00%</span>
+                    </div>
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">최종 자산</span>
+                        <span id="fund-equity" class="mono text-lg font-bold" style="font-size: 1.15rem; font-weight: 700;">100,000,000원</span>
+                    </div>
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">최대 낙폭 (MDD)</span>
+                        <span id="fund-mdd" class="mono text-2xl font-bold bear" style="font-size: 1.5rem; font-weight: 800;">0.00%</span>
+                    </div>
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">승률 (Hit Rate)</span>
+                        <span id="fund-winrate" class="mono text-2xl font-bold text-primary" style="font-size: 1.5rem; font-weight: 800; color: var(--blue);">0.0%</span>
+                    </div>
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">총 매매 횟수</span>
+                        <span id="fund-trades-count" class="mono text-2xl font-bold" style="font-size: 1.5rem; font-weight: 800;">0회</span>
+                    </div>
+                    <div class="card p-3 flex flex-col justify-between" style="padding: 1rem;">
+                        <span class="text-xs text-secondary mb-1">평균 보유일</span>
+                        <span id="fund-hold-days" class="mono text-2xl font-bold" style="font-size: 1.5rem; font-weight: 800;">0.0일</span>
+                    </div>
+                </div>
+
+                <!-- 자산 곡선 차트 & 매매 로그 그리드 -->
+                <div class="dashboard-grid mb-3" id="fund-charts-and-logs" style="display:none; grid-template-columns: 3fr 2fr; gap:1rem;">
+                    <!-- 차트 -->
+                    <div class="card">
+                        <div class="card-title"><i class="fas fa-chart-line" style="color:var(--cyan)"></i> 자산 성장 곡선 (Daily Equity Curve)</div>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="fund-equity-chart"></canvas>
+                        </div>
+                    </div>
+                    <!-- 매매 로그 -->
+                    <div class="card" style="display: flex; flex-direction: column; overflow: hidden; max-height: 360px; padding: 1.2rem;">
+                        <div class="card-title" style="margin-bottom: 0.8rem;"><i class="fas fa-history" style="color:var(--gold)"></i> 최근 매매 내역 (최신 50건)</div>
+                        <div style="overflow-y: auto; flex: 1; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px;">
+                            <table class="data-table" style="font-size:0.75rem; width: 100%;">
+                                <thead>
+                                    <tr>
+                                        <th>날짜</th>
+                                        <th>종목</th>
+                                        <th class="text-right">진입가</th>
+                                        <th class="text-right">청산가</th>
+                                        <th class="text-right">수익률</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fund-trades-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- ════════════════════════════════════
@@ -385,7 +502,11 @@ navLinks.forEach(link => {
         });
         navLinks.forEach(l => l.classList.remove('active'));
         link.classList.add('active');
-        if (targetId === 'screener-screen') loadStrategy('sector');
+        if (targetId === 'screener-screen') {
+            const selectEl = document.getElementById('strategy-select');
+            if (selectEl) selectEl.value = 'minervini';
+            loadStrategy('minervini');
+        }
         if (targetId === 'backtest-screen') loadBacktestResults();
     });
 });
@@ -501,15 +622,21 @@ async function loadRegimeSplit() {
         const qb = kosdaq.breadth_pct;
         if (kb !== undefined) {
             document.getElementById('kospi-breadth-val').textContent  = kb + '%';
-            document.getElementById('kospi-breadth-val').className     = 'breadth-stat-val ' + (kb >= 50 ? 'up' : 'down');
-            document.getElementById('kospi-interp').textContent        = kb >= 60 ? '强세' : kb >= 45 ? '중립' : '약세';
-            document.getElementById('kospi-interp').className          = 'breadth-stat-val ' + (kb >= 50 ? 'up' : 'down');
+            document.getElementById('kospi-breadth-val').className     = 'breadth-summary-value ' + (kb >= 50 ? 'up' : 'down');
+            const kospiInterp = document.getElementById('kospi-interp');
+            if (kospiInterp) {
+                kospiInterp.textContent        = kb >= 60 ? '强세' : kb >= 45 ? '중립' : '약세';
+                kospiInterp.className          = 'breadth-summary-value ' + (kb >= 50 ? 'up' : 'down');
+            }
         }
         if (qb !== undefined) {
             document.getElementById('kosdaq-breadth-val').textContent  = qb + '%';
-            document.getElementById('kosdaq-breadth-val').className     = 'breadth-stat-val ' + (qb >= 50 ? 'up' : 'down');
-            document.getElementById('kosdaq-interp').textContent        = qb >= 60 ? '強세' : qb >= 45 ? '중립' : '약세';
-            document.getElementById('kosdaq-interp').className          = 'breadth-stat-val ' + (qb >= 50 ? 'up' : 'down');
+            document.getElementById('kosdaq-breadth-val').className     = 'breadth-summary-value ' + (qb >= 50 ? 'up' : 'down');
+            const kosdaqInterp = document.getElementById('kosdaq-interp');
+            if (kosdaqInterp) {
+                kosdaqInterp.textContent        = qb >= 60 ? '強세' : qb >= 45 ? '중립' : '약세';
+                kosdaqInterp.className          = 'breadth-summary-value ' + (qb >= 50 ? 'up' : 'down');
+            }
         }
 
         if (data.date) {
@@ -534,6 +661,63 @@ async function loadRegimeSplit() {
 
 
 // ═══════════════════════════════════════════
+// LOAD: GLOBAL MARKET & VIX RISK
+// ═══════════════════════════════════════════
+async function loadGlobalMarket() {
+    try {
+        const res = await fetch('/api/global-market');
+        const data = await res.json();
+        
+        const riskLevel = data.risk_level || 'MODERATE';
+        const riskDesc = data.risk_desc || '';
+        const vixVal = data.vix_value || 15.0;
+        const indices = data.indices || {};
+        
+        let riskBadgeClass = 'sideways';
+        if (riskLevel === 'LOW') riskBadgeClass = 'bull';
+        else if (riskLevel === 'HIGH') riskBadgeClass = 'bear';
+        else if (riskLevel === 'ELEVATED') riskBadgeClass = 'sideways';
+        
+        let html = `
+            <div class="flex items-center justify-between mb-2">
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">VIX 리스크</span>
+                <span class="regime-badge ${riskBadgeClass}" style="padding: 0.15rem 0.5rem; font-size: 0.7rem; border-radius: 99px;">
+                    ${riskLevel}
+                </span>
+            </div>
+            <div class="mb-3 text-secondary" style="font-size: 0.75rem; line-height: 1.4;">
+                ${riskDesc}
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.8rem;">
+        `;
+        
+        for (const [name, info] of Object.entries(indices)) {
+            const change = info.daily_change || 0.0;
+            const changeClass = change > 0 ? 'up' : change < 0 ? 'down' : 'mono';
+            const changeSign = change > 0 ? '+' : '';
+            html += `
+                <div class="flex items-center justify-between" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.35rem;">
+                    <span style="font-weight: 500; color: var(--text-primary); font-size: 0.75rem;">${name}</span>
+                    <div style="text-align: right;">
+                        <span style="font-family: var(--font-mono); color: var(--text-primary); font-size: 0.75rem;">${info.close.toLocaleString()}</span>
+                        <span class="${changeClass}" style="font-family: var(--font-mono); font-size: 0.75rem; margin-left: 0.3rem; font-weight: 600;">
+                            ${changeSign}${change.toFixed(2)}%
+                        </span>
+                    </div>
+                </div>
+            `;
+        }
+        
+        html += `</div>`;
+        document.getElementById('global-regime-content').innerHTML = html;
+    } catch(e) {
+        console.error('Global market error:', e);
+        document.getElementById('global-regime-content').innerHTML = '<p class="text-muted text-xs">데이터 없음</p>';
+    }
+}
+
+
+// ═══════════════════════════════════════════
 // LOAD: FTD INFO
 // ═══════════════════════════════════════════
 async function loadFTDInfo() {
@@ -550,7 +734,7 @@ async function loadFTDInfo() {
 // ═══════════════════════════════════════════
 // LOAD: BREADTH CHARTS
 // ═══════════════════════════════════════════
-let kospiChart = null, kosdaqChart = null;
+let kospiChart = null, kosdaqChart = null, kospiBarChart = null, kosdaqBarChart = null;
 
 function makeChartConfig(color, label) {
     return {
@@ -575,6 +759,15 @@ function makeChartConfig(color, label) {
                 pointRadius: 0,
                 borderWidth: 1,
                 fill: false,
+            }, {
+                label: '20일 추세선',
+                data: [],
+                borderColor: 'rgba(255,255,255,0.35)',
+                borderDash: [6, 4],
+                pointRadius: 0,
+                borderWidth: 1,
+                fill: false,
+                tension: 0,
             }]
         },
         options: {
@@ -598,11 +791,48 @@ function makeChartConfig(color, label) {
     };
 }
 
+function makeBarChartConfig(color) {
+    return {
+        type: 'bar',
+        data: {
+            labels: [],
+            datasets: [{
+                data: [],
+                backgroundColor: color.replace(')', ', 0.6)').replace('rgb', 'rgba'),
+                borderColor: color,
+                borderWidth: 1,
+                borderRadius: 2,
+                borderSkipped: false,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { display: false },
+                y: {
+                    display: false,
+                    min: -10,
+                    max: 10
+                }
+            },
+            interaction: { intersect: false },
+            animation: { duration: 0 }
+        }
+    };
+}
+
 function initBreadthCharts() {
     const kCtx = document.getElementById('kospi-breadth-chart');
     const qCtx = document.getElementById('kosdaq-breadth-chart');
+    const kBarCtx = document.getElementById('kospi-breadth-bar');
+    const qBarCtx = document.getElementById('kosdaq-breadth-bar');
+
     if (kCtx) kospiChart  = new Chart(kCtx.getContext('2d'), makeChartConfig('rgb(79,156,255)', 'KOSPI'));
     if (qCtx) kosdaqChart = new Chart(qCtx.getContext('2d'), makeChartConfig('rgb(155,114,255)', 'KOSDAQ'));
+    if (kBarCtx) kospiBarChart = new Chart(kBarCtx.getContext('2d'), makeBarChartConfig('rgb(79,156,255)'));
+    if (qBarCtx) kosdaqBarChart = new Chart(qBarCtx.getContext('2d'), makeBarChartConfig('rgb(155,114,255)'));
 }
 
 async function updateBreadthCharts() {
@@ -616,22 +846,56 @@ async function updateBreadthCharts() {
         const breadths  = history.map(h => (h.details?.breadth_pct) ?? h.strength ?? 50);
         const baseline  = history.map(() => 50);
 
+        const trendWindow = 20;
+        const trendBaseIndex = Math.max(0, breadths.length - trendWindow);
+        const trendStart = breadths[trendBaseIndex];
+        const trendEnd   = breadths[breadths.length-1];
+        const trendLine  = labels.map((_, idx) => {
+            if (idx < trendBaseIndex) return null;
+            const progress = (idx - trendBaseIndex) / Math.max(1, breadths.length - 1 - trendBaseIndex);
+            return trendStart + (trendEnd - trendStart) * progress;
+        });
+
+        const recentBreadths = breadths.slice(-20); // 최근 20일 데이터
+        const recentLabels = labels.slice(-20);
+        const recentDeltas = recentBreadths.map((v, idx) => idx === 0 ? 0 : +(v - recentBreadths[idx - 1]).toFixed(2));
+        const momentumColors = recentDeltas.map(d => d >= 0 ? 'rgba(79,156,255,0.7)' : 'rgba(255,99,132,0.6)');
+
         [kospiChart, kosdaqChart].forEach(c => {
             if (!c) return;
             c.data.labels = labels;
             c.data.datasets[0].data = breadths;
             c.data.datasets[1].data = baseline;
+            c.data.datasets[2].data = trendLine;
+            c.data.datasets[0].pointRadius = breadths.length === 1 ? 4 : 0;
+            c.update();
+        });
+
+        [kospiBarChart, kosdaqBarChart].forEach(c => {
+            if (!c) return;
+            c.data.labels = recentLabels;
+            c.data.datasets[0].data = recentDeltas;
+            c.data.datasets[0].backgroundColor = momentumColors;
             c.update();
         });
 
         if (breadths.length >= 2) {
-            const trend = breadths[breadths.length-1] - breadths[Math.max(0, breadths.length-20)];
-            const trendStr = trend > 2 ? '↑ 개선 중' : trend < -2 ? '↓ 악화 중' : '→ 횡보';
-            const cls = trend > 1 ? 'up' : trend < -1 ? 'down' : 'flat';
-            ['kospi-trend-val', 'kosdaq-trend-val'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) { el.textContent = trendStr; el.className = 'breadth-stat-val ' + cls; }
-            });
+            const avg60 = breadths.slice(-60).reduce((sum, v) => sum + v, 0) / Math.min(60, breadths.length);
+            const dayDelta = breadths[breadths.length - 1] - breadths[breadths.length - 2];
+            const deltaText = `${dayDelta >= 0 ? '+' : ''}${dayDelta.toFixed(2)}%`;
+
+            const currentId = c => document.getElementById(c);
+            const setSummary = (suffix) => {
+                const ratioEl = currentId(`${suffix}-breadth-val`);
+                const avgEl   = currentId(`${suffix}-breadth-avg`);
+                const deltaEl = currentId(`${suffix}-daily-delta`);
+                if (ratioEl) ratioEl.textContent = breadths[breadths.length-1].toFixed(1) + '%';
+                if (avgEl) avgEl.textContent = avg60.toFixed(1) + '%';
+                if (deltaEl) deltaEl.textContent = deltaText;
+            };
+
+            setSummary('kospi');
+            setSummary('kosdaq');
         }
     } catch(e) { console.error('Breadth chart error:', e); }
 }
@@ -825,14 +1089,18 @@ function renderMetaPicks() {
         let html = '';
         items.forEach(s => {
             const reasons = (s.Reasons || []).map(r => `<span class="reason-tag">${r}</span>`).join('');
+            const stars = s.CatalystStars ? `<span class="catalyst-stars" style="color:var(--gold); margin-left: 0.5rem; font-size: 0.75rem;">${'★'.repeat(s.CatalystStars)}${'☆'.repeat(5 - s.CatalystStars)}</span>` : '';
+            const summary = s.CatalystSummary ? `<div class="meta-pick-summary" style="font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.4rem; line-height: 1.3;">💬 ${s.CatalystSummary}</div>` : '';
+            
             html += `
                 <div class="meta-pick-item" onclick="showStockDetail('${s.Ticker}')">
                     <div class="meta-pick-header">
-                        <span class="meta-pick-name">${s.Name}</span>
+                        <span class="meta-pick-name">${s.Name} ${stars}</span>
                         <span class="meta-pick-score">${s.Score}점</span>
                     </div>
                     <div class="meta-pick-reasons">${reasons}</div>
                     <div class="meta-pick-sector">${s.Sector||''} · ${s.Ticker}</div>
+                    ${summary}
                 </div>`;
         });
         el.innerHTML = html;
@@ -956,8 +1224,9 @@ async function loadBacktestResults() {
                     const badge = r.exit_reason
                         ? (r.exit_reason.includes('익절') ? '🟢 익절' : r.exit_reason.includes('손절') ? '🔴 손절' : '⏱ 시간')
                         : '⏱ 시간';
+                    const displayName = r.name ? `${r.name} (${r.ticker})` : r.ticker;
                     detailRows += `<tr>
-                        <td class="mono" style="font-size:0.72rem;">${r.ticker}</td>
+                        <td style="font-size:0.72rem;">${displayName}</td>
                         <td style="font-size:0.72rem;">${badge}</td>
                         <td class="mono" style="font-size:0.72rem;color:var(--${rc});">${r.roi > 0 ? '+' : ''}${r.roi}%</td>
                         <td class="mono text-muted" style="font-size:0.7rem;">${(r.exit_day || '').slice(5)}</td>
@@ -999,6 +1268,208 @@ async function runBacktest() {
         await loadBacktestResults();
     } finally {
         btn.disabled = false; btn.innerHTML = '<i class="fas fa-play"></i> 백테스트 실행';
+    }
+}
+
+
+// ═══════════════════════════════════════════
+// PORTFOLIO ACTIVE FUND BACKTEST
+// ═══════════════════════════════════════════
+function switchBacktestTab(tab) {
+    const isIndiv = tab === 'individual';
+    document.getElementById('tab-backtest-individual').classList.toggle('active', isIndiv);
+    document.getElementById('tab-backtest-portfolio').classList.toggle('active', !isIndiv);
+    document.getElementById('backtest-individual-section').style.display = isIndiv ? 'block' : 'none';
+    document.getElementById('backtest-portfolio-section').style.display = isIndiv ? 'none' : 'block';
+    
+    if (!isIndiv) {
+        loadActiveFundResults();
+    }
+}
+
+let activeFundChart = null;
+
+async function loadActiveFundResults() {
+    const strategy = document.getElementById('fund-strategy-select').value;
+    const cards = document.getElementById('fund-summary-cards');
+    const chartsAndLogs = document.getElementById('fund-charts-and-logs');
+    
+    try {
+        const res = await fetch(`/api/active-fund-results/${strategy}`);
+        if (!res.ok) {
+            cards.style.display = 'none';
+            chartsAndLogs.style.display = 'none';
+            return;
+        }
+        
+        const data = await res.json();
+        const summary = data.summary || {};
+        const equityCurve = data.equity_curve || [];
+        const trades = data.trades || [];
+        const kospiBenchmark = data.kospi_benchmark || [];
+        
+        cards.style.display = 'grid';
+        chartsAndLogs.style.display = 'grid';
+        
+        const retVal = summary.total_return != null ? summary.total_return : 0;
+        const retEl = document.getElementById('fund-return');
+        retEl.textContent = (retVal >= 0 ? '+' : '') + retVal.toFixed(2) + '%';
+        retEl.className = 'mono text-2xl font-bold ' + (retVal >= 0 ? 'bull' : 'bear');
+        
+        document.getElementById('fund-equity').textContent = (summary.final_equity || 100000000).toLocaleString() + '원';
+        document.getElementById('fund-mdd').textContent = (summary.mdd != null ? summary.mdd : 0).toFixed(2) + '%';
+        document.getElementById('fund-winrate').textContent = (summary.win_rate != null ? summary.win_rate : 0).toFixed(1) + '%';
+        document.getElementById('fund-trades-count').textContent = (summary.total_trades || 0) + '회';
+        document.getElementById('fund-hold-days').textContent = (summary.avg_hold_days != null ? summary.avg_hold_days : 0).toFixed(1) + '일';
+        
+        const tbody = document.getElementById('fund-trades-tbody');
+        if (trades.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted" style="padding:1rem;">매매 내역 없음</td></tr>';
+        } else {
+            let html = '';
+            const displayTrades = [...trades].reverse().slice(0, 50);
+            displayTrades.forEach(t => {
+                const ret = t['Return(%)'] || t['Return'] || 0;
+                const retCls = ret >= 0 ? 'bull' : 'bear';
+                const dateStr = t['Date'] ? String(t['Date']).slice(5, 10) : '';
+                html += `<tr onclick="showStockDetail('${t['Ticker']}')" style="cursor:pointer;">
+                    <td class="mono">${dateStr}</td>
+                    <td>
+                        <div class="stock-name-cell">
+                            <span class="stock-name" style="font-size:0.72rem; font-weight:700;">${t['Name'] || t['Ticker']}</span>
+                            <span class="stock-ticker">${t['Ticker']}</span>
+                        </div>
+                    </td>
+                    <td class="num text-right">${Math.round(t['Entry'] || 0).toLocaleString()}원</td>
+                    <td class="num text-right">${Math.round(t['Exit'] || 0).toLocaleString()}원</td>
+                    <td class="num text-right ${retCls}">${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+        
+        renderEquityChart(equityCurve, kospiBenchmark);
+        
+    } catch(e) {
+        console.error('Load active fund error:', e);
+        cards.style.display = 'none';
+        chartsAndLogs.style.display = 'none';
+    }
+}
+
+function renderEquityChart(equityCurve, kospiBenchmark = []) {
+    const ctx = document.getElementById('fund-equity-chart').getContext('2d');
+    
+    const labels = equityCurve.map(e => e.Date);
+    const data = equityCurve.map(e => e.Equity);
+    
+    // Map KOSPI benchmark to matching dates
+    const kospiMap = {};
+    kospiBenchmark.forEach(k => {
+        kospiMap[k.Date] = k.Equity;
+    });
+    
+    const kospiData = labels.map(date => {
+        return kospiMap[date] !== undefined ? kospiMap[date] : null;
+    });
+    
+    if (activeFundChart) {
+        activeFundChart.destroy();
+    }
+    
+    const datasets = [
+        {
+            label: '포트폴리오 자산',
+            data: data,
+            borderColor: 'rgb(16, 185, 129)',
+            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            fill: true,
+            tension: 0.2,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            borderWidth: 2
+        }
+    ];
+    
+    if (kospiBenchmark.length > 0) {
+        datasets.push({
+            label: '코스피 지수(벤치마크)',
+            data: kospiData,
+            borderColor: 'rgba(148, 163, 184, 0.7)',
+            backgroundColor: 'transparent',
+            fill: false,
+            tension: 0.2,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            borderWidth: 1.5,
+            borderDash: [5, 5]
+        });
+    }
+    
+    activeFundChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    labels: {
+                        color: '#7B8FA8',
+                        font: { size: 10 }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return ' ' + context.dataset.label + ': ' + Math.round(context.raw).toLocaleString() + '원';
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#7B8FA8', font: { size: 9 }, maxTicksLimit: 10 }
+                },
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: {
+                        color: '#7B8FA8',
+                        font: { size: 10 },
+                        callback: function(value) {
+                            return (value / 100000000).toFixed(2) + '억';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+async function runActiveFund() {
+    const strategy = document.getElementById('fund-strategy-select').value;
+    const btn = document.getElementById('run-fund-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 연산 중...';
+    
+    try {
+        const res = await fetch(`/api/run-active-fund?strategy=${strategy}`, { method: 'POST' });
+        if (res.ok) {
+            await loadActiveFundResults();
+        } else {
+            alert('시뮬레이션 실행 중 오류가 발생했습니다.');
+        }
+    } catch(e) {
+        console.error('Run active fund error:', e);
+        alert('시뮬레이션 중 에러가 발생했습니다.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-play"></i> 시뮬레이션 실행';
     }
 }
 
@@ -1083,6 +1554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Parallel API calls
     await Promise.allSettled([
         loadRegimeSplit(),
+        loadGlobalMarket(),
         loadFTDInfo(),
         updateBreadthCharts(),
         loadTodayLeaders(),

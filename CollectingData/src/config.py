@@ -10,6 +10,18 @@ load_dotenv()
 # DART API 인증키
 DART_API_KEY = os.getenv("DART_API_KEY", "")
 
+# PostgreSQL 데이터베이스 설정
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = os.getenv("DB_PORT", "5432")
+DB_NAME = os.getenv("DB_NAME", "stockscreen")
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+
+# 토스증권 Open API 설정
+TOSS_CLIENT_ID = os.getenv("TOSS_CLIENT_ID", "mock_id")
+TOSS_CLIENT_SECRET = os.getenv("TOSS_CLIENT_SECRET", "mock_secret")
+TOSS_ACCOUNT_SEQ = os.getenv("TOSS_ACCOUNT_SEQ", "1")
+
 # 디렉토리 설정
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")

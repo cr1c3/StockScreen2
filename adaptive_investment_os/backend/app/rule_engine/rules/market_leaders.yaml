@@ -1,0 +1,17 @@
+metadata:
+  name: "market_leaders"
+  description: "Strict Momentum Leaders (MA Aligned, RS >= 80, Volume Dry-up)"
+  version: "6.0"
+constraints:
+  - column: "ma_alignment"
+    operator: "eq"
+    value_type: "constant"
+    value: true
+  - column: "rs_score"
+    operator: "gte"
+    value_type: "constant"
+    value: 80.0
+  - column: "volume_dryup"
+    operator: "eq"
+    value_type: "constant"
+    value: true

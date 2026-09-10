@@ -1,0 +1,2706 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Investment OS v6.0</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2pdf.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0c10;
+            --bg-secondary: rgba(17, 22, 32, 0.6);
+            --bg-panel: rgba(20, 25, 35, 0.4);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent-color: #10b981; /* Emerald green */
+            --accent-blue: #3b82f6; /* Electric blue */
+            --accent-red: #ef4444; /* Alert red */
+            --accent-purple: #8b5cf6;
+            --card-glow: rgba(255, 255, 255, 0.03);
+            --transition-speed: 0.3s;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* Glassmorphism Header */
+        header {
+            padding: 0 2rem;
+            height: 70px;
+            border-bottom: 1px solid var(--border-color);
+            background-color: rgba(10, 12, 16, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .logo-container { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon {
+            width: 34px; height: 34px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-color));
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; color: #000; font-size: 1.2rem;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+        }
+        .logo-title { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+        .logo-version { font-size: 0.7rem; background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); padding: 0.2rem 0.5rem; border-radius: 12px; font-weight: 600; }
+
+        .nav-links { display: flex; gap: 0.5rem; height: 100%; align-items: center; }
+        .tab-btn {
+            background: none; border: none; color: var(--text-secondary);
+            padding: 0.5rem 1rem; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+            border-radius: 8px; transition: all var(--transition-speed);
+            position: relative; height: 40px;
+        }
+        .tab-btn:hover { color: #fff; background: rgba(255,255,255,0.05); }
+        .tab-btn.active { color: #fff; background: rgba(59, 130, 246, 0.15); }
+        .tab-btn.active::after {
+            content: ''; position: absolute; bottom: -15px; left: 0; width: 100%; height: 3px;
+            background: var(--accent-blue); border-radius: 3px 3px 0 0;
+            box-shadow: 0 -2px 10px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Main Workspace */
+        main {
+            flex: 1; padding: 2rem; max-width: 1600px; width: 100%; margin: 0 auto;
+            display: flex; flex-direction: column; gap: 2rem;
+        }
+
+        .workspace-panel {
+            display: none;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+        }
+        .glass-card:hover { border-color: rgba(255,255,255,0.15); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); }
+
+        /* Form Controls */
+        .top-controls {
+            display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;
+            margin-bottom: 2rem; background: var(--bg-panel); padding: 1.25rem;
+            border-radius: 12px; border: 1px solid var(--border-color);
+        }
+        .form-group { display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 200px; }
+        .form-group label { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+        .form-control {
+            background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-color);
+            border-radius: 8px; padding: 0.75rem; color: #fff; font-size: 0.9rem;
+            transition: all var(--transition-speed); outline: none;
+        }
+        .form-control:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        
+        .btn {
+            background: linear-gradient(135deg, var(--accent-blue), #2563eb);
+            color: white; border: none; border-radius: 8px; padding: 0.75rem 1.5rem;
+            font-weight: 600; font-size: 0.9rem; cursor: pointer;
+            transition: all var(--transition-speed); height: 42px;
+            display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4); }
+        .btn:active { transform: translateY(0); }
+        .btn-secondary { background: linear-gradient(135deg, var(--accent-color), #059669); box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3); }
+        .btn-secondary:hover { box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4); }
+
+        /* Dashboard Grid */
+        .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .dash-widget { display: flex; flex-direction: column; gap: 1rem; }
+        .dash-value { font-size: 2.5rem; font-weight: 800; line-height: 1.2; }
+
+        /* Generic Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-card { background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem; text-align: center; }
+        .stat-label { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.5rem; font-weight: 500; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: #fff; }
+
+        /* Tables */
+        .table-responsive { width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: rgba(0,0,0,0.2); }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+        th { background: rgba(255,255,255,0.03); color: var(--text-secondary); font-weight: 600; padding: 1rem; border-bottom: 1px solid var(--border-color); }
+        td { padding: 1rem; border-bottom: 1px solid var(--border-color); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255, 255, 255, 0.04); }
+
+        /* Badges */
+        .badge { display: inline-block; padding: 0.25rem 0.6rem; font-size: 0.75rem; font-weight: 600; border-radius: 6px; }
+        .badge-success { background: rgba(16, 185, 129, 0.15); color: var(--accent-color); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-danger { background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-info { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .regime-badge { background: var(--accent-blue); color: #fff; font-weight: 700; font-size: 1rem; padding: 0.4rem 1rem; border-radius: 20px; text-transform: uppercase; }
+
+        /* Loading */
+        .loading-overlay { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 5rem 0; }
+        .spinner { border: 3px solid rgba(255, 255, 255, 0.05); border-top: 3px solid var(--accent-blue); border-radius: 50%; width: 32px; height: 32px; animation: spin 0.8s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Modals and others preserved from original CSS */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); z-index: 1000; align-items: center; justify-content: center; padding: 1.5rem; }
+        .modal-content { background: #111827; border: 1px solid var(--border-color); border-radius: 20px; max-width: 1250px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 2rem; box-shadow: 0 10px 40px rgba(0,0,0,0.8); animation: modalSlide 0.3s ease-out forwards; }
+        .modal-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 2rem; margin-top: 1rem; }
+        @media (max-width: 1000px) { .modal-grid { grid-template-columns: 1fr; } }
+        .chart-card { background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; position: relative; }
+        .chart-legend-custom { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem; justify-content: center; }
+        .legend-item { display: flex; align-items: center; gap: 0.25rem; }
+        .legend-color { width: 12px; height: 12px; border-radius: 3px; }
+        @keyframes modalSlide { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; }
+        .modal-title { font-size: 1.25rem; font-weight: 700; }
+        .modal-close { background: none; border: none; color: var(--text-secondary); font-size: 1.5rem; cursor: pointer; }
+        .report-section { margin-bottom: 1.5rem; background: rgba(255,255,255,0.02); padding: 1rem; border-radius: 8px; border-left: 3px solid var(--accent-blue); }
+        .report-section-title { font-weight: 600; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; text-transform: uppercase; }
+        .report-text { font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; color: var(--text-primary); }
+        
+        .halt-banner, .ok-banner { display: flex; align-items: center; gap: 1rem; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; }
+        .halt-banner { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--accent-red); animation: pulse-glow-red 2s infinite ease-in-out; }
+        .ok-banner { background: rgba(16, 185, 129, 0.15); border: 1px solid var(--accent-color); }
+        @keyframes pulse-glow-red { 0% { box-shadow: 0 0 5px rgba(239, 68, 68, 0.2); } 50% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); } 100% { box-shadow: 0 0 5px rgba(239, 68, 68, 0.2); } }
+        .halt-icon, .ok-icon { font-size: 2.2rem; }
+        .halt-title, .ok-title { font-weight: 700; color: #fff; font-size: 1.05rem; }
+        .halt-desc, .ok-desc { font-size: 0.85rem; color: var(--text-secondary); }
+        .health-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .learning-question { background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+        .learning-answer { font-weight: bold; font-size: 0.85rem; padding: 0.2rem 0.6rem; border-radius: 4px; }
+        .learning-answer.yes { background: rgba(16, 185, 129, 0.2); color: var(--accent-color); }
+        .learning-answer.no { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+        .checkbox-container { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; user-select: none; }
+        
+        /* QAS v3.0 Styling */
+        .qas-layout { display: grid; grid-template-columns: 1fr 420px; gap: 1.5rem; margin-top: 1.5rem; }
+        @media (max-width: 1200px) { .qas-layout { grid-template-columns: 1fr; } }
+        .qas-chart-wrapper { position: relative; height: 520px; padding: 1.25rem; border-radius: 14px; background: rgba(15, 20, 30, 0.6); border: 1px solid var(--border-color); }
+        .qas-scorecard-card { background: rgba(15, 20, 30, 0.7); border: 1px solid var(--border-color); border-radius: 14px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+        .layer-bar-group { display: flex; flex-direction: column; gap: 0.85rem; }
+        .layer-bar-item { display: flex; flex-direction: column; gap: 0.35rem; }
+        .layer-bar-header { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); }
+        .layer-bar-track { height: 10px; background: rgba(255,255,255,0.06); border-radius: 6px; overflow: hidden; position: relative; }
+        .layer-bar-fill { height: 100%; border-radius: 6px; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+        
+        .badge-emerging { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge-accel { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .badge-mature { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+        .badge-peak { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        
+        .badge-conf-a { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid #10b981; }
+        .badge-conf-b { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid #3b82f6; }
+        .badge-conf-c { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid #f59e0b; }
+        
+        .action-buyable { background: #059669; color: #fff; font-weight: 700; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+        .action-watch { background: #2563eb; color: #fff; font-weight: 700; }
+        .action-hold { background: #d97706; color: #fff; font-weight: 700; }
+        .action-reduce { background: #dc2626; color: #fff; font-weight: 700; }
+        .action-avoid { background: #4b5563; color: #fff; font-weight: 700; }
+        
+        .evidence-chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 9999px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-secondary); margin: 0.2rem; }
+        .evidence-chip.active { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); color: #34d399; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">A</div>
+            <div class="logo-title">Adaptive Investment OS</div>
+            <div class="logo-version">v6.0</div>
+        </div>
+        <div class="nav-links">
+            <button class="tab-btn active" onclick="switchTab('dashboard')">대시보드 (Home)</button>
+            <button class="tab-btn" onclick="switchTab('qas')">🎯 QAS v3.0 4-Bucket</button>
+            <button class="tab-btn" onclick="switchTab('health')">시장 건전성</button>
+            <button class="tab-btn" onclick="switchTab('narrative')">내러티브 엔진</button>
+            <button class="tab-btn" onclick="switchTab('screen')">실시간 스크리너</button>
+            <button class="tab-btn" onclick="switchTab('backtest')">백테스트 스튜디오</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Loading Indicator -->
+        <div id="loading" class="loading-overlay">
+            <div class="spinner"></div>
+            <div style="font-size: 0.9rem; color: var(--text-secondary);">AI 분석 및 연산 중...</div>
+        </div>
+
+        <!-- Dashboard Panel -->
+        <div id="dashboard-panel" class="workspace-panel glass-card" style="display: block;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1.5rem;">
+                <div>
+                    <h2 style="font-size:1.8rem; font-weight:800; margin-bottom:0.5rem; color:#fff;">환영합니다! 오늘의 시장 요약입니다.</h2>
+                    <p style="color:var(--text-secondary);">Adaptive Investment OS v6.0 - 모멘텀 & 변동성 포지션 조율기</p>
+                </div>
+                <button class="btn btn-secondary" onclick="switchTab('health')">상세 분석 시작하기 →</button>
+            </div>
+            
+            <div class="dash-grid">
+                <!-- Health Widget -->
+                <div class="glass-card dash-widget" style="background: rgba(59, 130, 246, 0.05); border-left: 4px solid var(--accent-blue);">
+                    <div style="color:var(--text-secondary); font-weight:600; font-size:0.9rem;">📈 종합 시장 건전성</div>
+                    <div>
+                        <span id="dash-health-score" class="dash-value" style="color:#fff;">--</span>
+                        <span style="font-size:1rem; color:var(--text-secondary);">/ 100점</span>
+                    </div>
+                    <div id="dash-health-regime" style="font-weight:700; font-size:1.1rem;">상태 확인 중...</div>
+                </div>
+                
+                <!-- Narrative Widget -->
+                <div class="glass-card dash-widget" style="background: rgba(139, 92, 246, 0.05); border-left: 4px solid var(--accent-purple);">
+                    <div style="color:var(--text-secondary); font-weight:600; font-size:0.9rem;">🧠 탑 내러티브 시그널</div>
+                    <div>
+                        <span class="dash-value" style="color:#fff;">Weak Signals</span>
+                    </div>
+                    <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.5;">
+                        실적을 예고하는 독립 매체의 미세 신호를 상시 추적합니다. '내러티브 엔진'에서 새로운 이벤트를 분석해보세요.
+                    </div>
+                </div>
+                
+                <!-- Screener Widget -->
+                <div class="glass-card dash-widget" style="background: rgba(16, 185, 129, 0.05); border-left: 4px solid var(--accent-color);">
+                    <div style="color:var(--text-secondary); font-weight:600; font-size:0.9rem;">🎯 실시간 주도주 스크리닝</div>
+                    <div>
+                        <span class="dash-value" style="color:#fff;">VCP & RS</span>
+                    </div>
+                    <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.5;">
+                        미너비니 8단계 및 상대강도(RS) 기반 주도주를 발굴하고 최적의 포지션 비중을 계산합니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Health Panel Workspace -->
+        <div id="health-panel" class="workspace-panel">
+            <div class="top-controls">
+                <div class="form-group" style="flex:0.5;">
+                    <label for="health-date">분석 기준일</label>
+                    <input type="date" id="health-date" class="form-control" value="2026-07-03">
+                </div>
+                <div class="form-group" style="flex:2;">
+                    <label for="macro-hypothesis">거시 가설 검증기 (Truth Detector)</label>
+                    <input type="text" id="macro-hypothesis" class="form-control" placeholder="예: 금리 인하 기대감으로 바이오 섹터가 상승세이다.">
+                </div>
+                <button class="btn" onclick="checkMarketHealth()" style="flex:0.5;">건전성 분석</button>
+                <button class="btn btn-secondary" onclick="validateMacro()" style="flex:0.5;">가설 검증</button>
+                <button class="btn" onclick="downloadReportPDF()" id="pdf-btn" style="flex:0.6; background:linear-gradient(135deg, #10b981, #059669); border:none; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.2);">📄 리포트 다운로드</button>
+            </div>
+            
+            <div id="health-results" class="result-container" style="display: none;">
+                <!-- health contents from old html will be injected by JS or we just place them here -->
+                <div id="health-halt-banner" class="halt-banner" style="display: none;"><span class="halt-icon">⚠️</span><div class="halt-text"><div class="halt-title">시스템 경고: 매매 중단 권장 (Risk Off)</div><div class="halt-desc">현재 시스템 내부 지표가 극도로 악화되어 Risk Off 단계에 진입했습니다. 모든 신규 매매 진입을 중단하십시오.</div></div></div>
+                <div id="health-ok-banner" class="ok-banner" style="display: none;"><span class="ok-icon">✅</span><div class="ok-text"><div class="ok-title">시스템 상태: 매매 정상 진행 가능</div><div class="ok-desc">시스템 내부 지표가 양호한 상태를 유지하고 있습니다. 정의된 규칙에 따라 매매를 집행하십시오.</div></div></div>
+                
+                <div id="health-briefing-card" class="glass-card" style="background: rgba(59, 130, 246, 0.08); border-left: 4px solid var(--accent-blue); padding: 1.25rem; margin-bottom: 1.5rem;">
+                    <h4 style="color: #fff; font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">🤖 AI Market Snapshot Briefing (Mira Engine)</h4>
+                    <p id="health-briefing-text" style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.6;">데이터 분석 중...</p>
+                </div>
+                
+                <div class="health-header-row">
+                    <h3 style="color: #fff; font-size:1.3rem;">시장 상태 (Regime) 분석 결과</h3>
+                    <div class="regime-badge" id="health-regime-badge">Neutral</div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-label">최대 포지션 비중</div><div id="health-max-pos" class="stat-value">10%</div></div>
+                    <div class="stat-card"><div class="stat-label">신규 진입 제한 횟수</div><div id="health-max-entries" class="stat-value">2회</div></div>
+                    <div class="stat-card"><div class="stat-label">현금 비중 가이드</div><div id="health-cash-ratio" class="stat-value">50%</div></div>
+                    <div class="stat-card"><div class="stat-label">단일 리스크 버짓</div><div id="health-risk-budget" class="stat-value">0.6%</div></div>
+                </div>
+
+                <h3 style="margin-top: 1.5rem; margin-bottom: 1rem; color: #fff; font-size:1.2rem;">📊 Market Breadth (시장 빵뜨 & 유니버스 온기)</h3>
+                <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
+                    <div class="stat-card"><div class="stat-label">200일 이평선 상회 종목 비율</div><div id="breadth-ma200" class="stat-value" style="color: var(--accent-blue);">0%</div></div>
+                    <div class="stat-card"><div class="stat-label">50일 이평선 상회 종목 비율</div><div id="breadth-ma50" class="stat-value" style="color: var(--accent-color);">0%</div></div>
+                    <div class="stat-card"><div class="stat-label">당일 상승/하락 종목 비율 (A/D)</div><div id="breadth-ad-ratio" class="stat-value">50%</div></div>
+                </div>
+
+                <h3 style="margin-top: 2rem; margin-bottom: 1rem; color: #fff; font-size:1.2rem;">5대 내부 시장 건전성 지표</h3>
+                <div class="stats-grid" style="grid-template-columns: repeat(5, 1fr);">
+                    <div class="stat-card"><div class="stat-label">① Setup Density</div><div id="score-setup-density" class="stat-value" style="font-size: 1.8rem;">50</div><div class="stat-desc" id="desc-setup-density" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">Minervini / VCP 활성 밀도</div></div>
+                    <div class="stat-card"><div class="stat-label">② Breakout Quality</div><div id="score-breakout-quality" class="stat-value" style="font-size: 1.8rem;">50</div><div class="stat-desc" id="desc-breakout-quality" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">돌파 성공률 및 실패율</div></div>
+                    <div class="stat-card"><div class="stat-label">③ Strategy Stress</div><div id="score-strategy-stress" class="stat-value" style="font-size: 1.8rem;">50</div><div class="stat-desc" id="desc-strategy-stress" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">손절 횟수 및 연속 손절</div></div>
+                    <div class="stat-card"><div class="stat-label">④ Edge Confidence</div><div id="score-edge-confidence" class="stat-value" style="font-size: 1.8rem;">50</div><div class="stat-desc" id="desc-edge-confidence" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">Win Rate, PF, Expectancy</div></div>
+                    <div class="stat-card"><div class="stat-label">⑤ Leadership Breadth</div><div id="score-leadership-breadth" class="stat-value" style="font-size: 1.8rem;">50</div><div class="stat-desc" id="desc-leadership-breadth" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">신고가 종목수 및 확장성</div></div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem;">
+                    <div class="glass-card">
+                        <h4 style="color: #fff; margin-bottom: 1rem; font-size:1.1rem;">Stan Weinstein Group Action (주도 업종 TOP 5)</h4>
+                        <div class="table-responsive">
+                            <table style="width: 100%;">
+                                <thead>
+                                    <tr><th style="padding: 0.5rem;">업종 섹터명</th><th style="padding: 0.5rem;">평균 RS 점수</th><th style="padding: 0.5rem;">주도 종목 수(RS 80+)</th></tr>
+                                </thead>
+                                <tbody id="health-sector-table-body"></tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 1rem; font-size: 0.8rem; color: var(--text-secondary);" id="health-weight-guide">가중치 정보 불러오는 중...</div>
+                    </div>
+                    <div class="glass-card">
+                        <h4 style="color: #fff; margin-bottom: 1rem; font-size:1.1rem;">Self-Learning Engine (5대 자문 진단)</h4>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div class="learning-question">Q1. 셋업 패턴 종목수가 증가하는가? <span id="learn-q1" class="learning-answer">판단 중</span></div>
+                            <div class="learning-question">Q2. 돌파 성공률이 향상되는가? <span id="learn-q2" class="learning-answer">판단 중</span></div>
+                            <div class="learning-question">Q3. 손절 발생 비율이 높아지는가? <span id="learn-q3" class="learning-answer">판단 중</span></div>
+                            <div class="learning-question">Q4. 리더 종목의 폭이 확대되는가? <span id="learn-q4" class="learning-answer">판단 중</span></div>
+                            <div class="learning-question">Q5. 내 전략의 Edge가 개선되는가? <span id="learn-q5" class="learning-answer">판단 중</span></div>
+                        </div>
+                        <div id="macro-validation-display" style="margin-top: 1.5rem; padding: 1rem; background: rgba(0,0,0,0.3); border-radius: 8px; display: none;">
+                            <h5 style="color: var(--accent-blue); margin-bottom: 0.5rem;">Macro Hypothesis Validation</h5>
+                            <div id="macro-result-conclusion" style="font-size: 0.9rem; color: #fff; margin-bottom: 0.5rem;">가설 검증 대기 중...</div>
+                            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom:0.75rem;">진실 탐지 점수: <span id="macro-result-score" style="color: #fff; font-weight: bold; font-size:1rem;">50/100</span></div>
+                            <div id="macro-evidence-container" style="display:flex; flex-direction:column; gap:6px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Narrative Panel Workspace -->
+        <div id="narrative-panel" class="workspace-panel">
+            <div class="glass-card" style="margin-bottom: 2rem;">
+                <h3 style="color:#fff; margin-bottom:1rem; font-size:1.3rem;">🧠 내러티브 시그널 17단계 AI 분석</h3>
+                <div style="display:flex; gap:1.5rem; align-items:flex-start;">
+                    <div style="flex:1; display:flex; flex-direction:column; gap:1rem;">
+                        <div class="form-group">
+                            <label for="narrative-preset-select">데모 프리셋 선택</label>
+                            <select id="narrative-preset-select" class="form-control" onchange="loadNarrativePreset()">
+                                <option value="">-- 직접 입력 / 프리셋 선택 --</option>
+                                <option value="preset_google_publisher">1. Google Publisher Exit (Signal 92점)</option>
+                                <option value="preset_nvlink_power">2. NVLink Transformer Bottleneck (Signal 88점)</option>
+                                <option value="preset_google_eps">3. Google EPS 2% Beat (Noise 82점)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="narrative-url">🔗 기사 URL 링크 입력 (자동 추출)</label>
+                            <div style="display:flex; gap:0.5rem;">
+                                <input type="text" id="narrative-url" class="form-control" placeholder="https://www.dt.co.kr/... 또는 기사 URL 입력" oninput="autoFetchArticleFromURL()" onpaste="setTimeout(autoCheckPastedURL, 100)">
+                                <button type="button" class="btn btn-secondary" onclick="fetchArticleFromURL()" style="white-space:nowrap; background:rgba(139, 92, 246, 0.25); border:1px solid rgba(139, 92, 246, 0.5); color:#fff;">⚡ 자동 추출</button>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:1rem;">
+                            <div class="form-group" style="flex:2;">
+                                <label for="narrative-title">기사 제목 (Article Title)</label>
+                                <input type="text" id="narrative-title" class="form-control" onpaste="setTimeout(autoCheckPastedURL, 100)">
+                            </div>
+                            <div class="form-group" style="flex:1;">
+                                <label for="narrative-source">매체명 (Source)</label>
+                                <input type="text" id="narrative-source" class="form-control">
+                            </div>
+                            <div class="form-group" style="flex:1;">
+                                <label for="narrative-ticker">종목코드 (선택)</label>
+                                <input type="text" id="narrative-ticker" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="flex:1; display:flex; flex-direction:column; gap:1rem; align-self:stretch;">
+                        <div class="form-group" style="flex:1;">
+                            <label for="narrative-content">기사 본문 / 신호 내용 (또는 URL 입력)</label>
+                            <textarea id="narrative-content" class="form-control" placeholder="기사 본문 텍스트 또는 뉴스 기사 URL 주소를 직접 붙여넣으세요." style="height:100%; resize:none;" onpaste="setTimeout(autoCheckPastedURL, 100)"></textarea>
+                        </div>
+                        <button class="btn" onclick="runNarrativeAnalysis()" style="background: linear-gradient(135deg, #8b5cf6, #3b82f6); width:100%;">
+                            ⚡ 서사 신호 분석 가동
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="narrative-results" class="result-container" style="display:none;">
+                <!-- Reused inner HTML for narrative results with minimal tweaks -->
+                <!-- Narrative Header Card -->
+                <div class="panel" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(59, 130, 246, 0.12)); border: 1px solid rgba(139, 92, 246, 0.3); padding: 1.5rem; margin-bottom: 1.5rem; border-radius: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <h3 style="color: #fff; font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                            🧠 Narrative Intelligence Analyst (Investment OS v5.5)
+                        </h3>
+                        <div id="narrative-status-tag" class="regime-badge" style="background-color: #8b5cf6; box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);">
+                            Reinforcing Narrative
+                        </div>
+                    </div>
+                    <p id="narrative-header-summary" style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.6;">
+                        기사 본문과 미세 신호를 분석 중입니다...
+                    </p>
+                </div>
+
+                <!-- Top 2-Column Grid: Score Cards & Fusion Guide -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+                    <!-- Signal vs Noise Score Inspector -->
+                    <div class="panel" style="background-color: rgba(17, 22, 32, 0.5); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                        <h4 style="color: #fff; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                            <span>📊 Signal vs Noise Score</span>
+                            <span id="narrative-stars" style="color: #f59e0b; font-size: 1rem;">★★★★★</span>
+                        </h4>
+                        
+                        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.25rem;">
+                            <div style="flex: 1; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 1rem; text-align: center;">
+                                <div style="font-size: 0.75rem; color: var(--text-secondary);">Signal Score (서사 신호)</div>
+                                <div id="val-signal-score" style="font-size: 2.2rem; font-weight: 800; color: var(--accent-color);">92.0</div>
+                            </div>
+                            <div style="flex: 1; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 1rem; text-align: center;">
+                                <div style="font-size: 0.75rem; color: var(--text-secondary);">Noise Score (단순 소음)</div>
+                                <div id="val-noise-score" style="font-size: 2.2rem; font-weight: 800; color: var(--accent-red);">8.0</div>
+                            </div>
+                        </div>
+
+                        <!-- 5-Metric Breakdown -->
+                        <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.85rem;">
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--text-secondary);">Novelty (신규성, max 30):</span>
+                                <strong id="m-novelty" style="color: #fff;">28.0</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--text-secondary);">Structural Impact (구조 변화, max 30):</span>
+                                <strong id="m-structural" style="color: #fff;">29.0</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--text-secondary);">Second-order Effect (2차 파급, max 20):</span>
+                                <strong id="m-second-order" style="color: #fff;">19.0</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--text-secondary);">Investment Lead Time (6M+ 시차, max 10):</span>
+                                <strong id="m-lead-time" style="color: #fff;">8.0</strong>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--text-secondary);">Market Consensus (미반영 독창성, max 10):</span>
+                                <strong id="m-consensus" style="color: #fff;">8.0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Narrative + Data Fusion Engine Guide -->
+                    <div class="panel" style="background-color: rgba(17, 22, 32, 0.5); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                        <h4 style="color: #fff; margin-bottom: 1rem;">🔀 Narrative + Data Fusion Portfolio Guide</h4>
+                        
+                        <div style="margin-bottom: 1rem; background: rgba(59, 130, 246, 0.08); border-left: 4px solid var(--accent-blue); padding: 1rem; border-radius: 8px;">
+                            <div style="font-size: 0.8rem; color: var(--text-secondary);">최종 융합 점수 (Fusion Score)</div>
+                            <div style="display: flex; align-items: baseline; gap: 0.75rem; margin-top: 0.25rem;">
+                                <span id="fusion-total-score" style="font-size: 2rem; font-weight: 800; color: var(--accent-blue);">78.5점</span>
+                                <span id="fusion-confidence-badge" class="badge badge-success" style="font-size: 0.85rem; padding: 0.3rem 0.6rem;">High Confidence</span>
+                            </div>
+                        </div>
+
+                        <div style="font-size: 0.85rem; line-height: 1.6; color: var(--text-primary); margin-bottom: 1rem;">
+                            <div style="margin-bottom: 0.4rem;"><strong>권장 포지션 비중:</strong> <span id="fusion-pos-size" style="color: var(--accent-color); font-weight: bold;">20.0%</span></div>
+                            <div><strong>투자 집행 가이드:</strong> <span id="fusion-rec-action" style="color: #fff;">서사와 정량 데이터 모두 완벽 부합. 대장주 핀포인트 적극 포지션 구축 권장.</span></div>
+                        </div>
+
+                        <div id="fusion-override-box" style="display: none; background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.3); padding: 0.75rem; border-radius: 8px; font-size: 0.8rem; color: #fde047; line-height: 1.4;">
+                            <!-- Alert message -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weak Signal Detector & Knowledge Graph Section -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+                    <!-- Weak Signal Detector & Cross Media Validation -->
+                    <div class="panel" style="background-color: rgba(17, 22, 32, 0.4); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                        <h4 style="color: #fff; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                            <span>📡 Weak Signal Detector (미세 신호 강화)</span>
+                            <span id="weak-signal-status" class="badge badge-info">Emerging</span>
+                        </h4>
+
+                        <div style="margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-primary);" id="weak-signal-desc">
+                            독립 매체 중심 미세 신호 최초 포착 단계
+                        </div>
+
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;" id="weak-signal-sources">
+                            <!-- Source badges filled dynamically -->
+                        </div>
+
+                        <h5 style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem;">시간에 따른 서사 강화 타임라인 (Timeline)</h5>
+                        <div id="weak-signal-timeline" style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.8rem; background: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: 8px; max-height: 180px; overflow-y: auto;">
+                            <!-- Timeline events filled dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Interactive Narrative Knowledge Graph -->
+                    <div class="panel" style="background-color: rgba(17, 22, 32, 0.4); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                        <h4 style="color: #fff; margin-bottom: 1rem;">🕸️ Narrative Knowledge Graph (파급 밸류체인)</h4>
+                        
+                        <div id="narrative-graph-visualizer" style="background: rgba(10, 12, 16, 0.8); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; min-height: 220px; display: flex; flex-direction: column; gap: 8px; overflow-x: auto;">
+                            <!-- Graph nodes & chain rendering -->
+                        </div>
+
+                        <div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--text-secondary);" id="graph-supply-link">
+                            * 파급 경로: Event → Industry → Technology → HBM → Transformer → Winners
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 17-Step Qualitative Analysis Inspector Card Grid -->
+                <h3 style="margin-top: 1.5rem; margin-bottom: 1rem; color: #fff;">🔬 17단계 AI 정성 분석 Inspector</h3>
+                
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; margin-bottom: 2rem;">
+                    <!-- Card 1: Meaning Analysis -->
+                    <div class="panel" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem;">
+                        <h5 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 0.9rem;">1~3. 서사적 의미 추출</h5>
+                        <div style="font-size: 0.85rem; line-height: 1.5; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div><strong style="color: #fff;">[시장의 표면적 시각]</strong><br><span id="step-market-view" style="color: var(--text-secondary);">요약 중...</span></div>
+                            <div><strong style="color: var(--accent-color);">[시장이 놓치고 있는 숨은 의미]</strong><br><span id="step-missed-meaning" style="color: #fff;">분석 중...</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Time-horizon Impact -->
+                    <div class="panel" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem;">
+                        <h5 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 0.9rem;">4~5. 시차 파급 효과 (6M & 12M)</h5>
+                        <div style="font-size: 0.85rem; line-height: 1.5; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div><strong style="color: #fff;">[6개월 후 실적 영향]</strong><br><span id="step-impact-6m" style="color: var(--text-secondary);">요약 중...</span></div>
+                            <div><strong style="color: #fff;">[12개월 후 산업 구조 변화]</strong><br><span id="step-impact-12m" style="color: var(--text-secondary);">요약 중...</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Winners & Losers -->
+                    <div class="panel" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem;">
+                        <h5 style="color: var(--accent-blue); margin-bottom: 0.5rem; font-size: 0.9rem;">6~7. Winners & Losers</h5>
+                        <div style="font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                            <div>
+                                <strong style="color: var(--accent-color);">[수혜 대장주 (Winners)]</strong>
+                                <div id="step-winners" style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px;"></div>
+                            </div>
+                            <div>
+                                <strong style="color: var(--accent-red);">[피해 그룹 (Losers)]</strong>
+                                <div id="step-losers" style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2nd Order Chain Impact (HBM, Power, Cloud, Semi) -->
+                <div class="panel" style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem; margin-bottom: 2rem;">
+                    <h5 style="color: #fff; margin-bottom: 0.75rem; font-size: 0.95rem;">8~12. AI Infrastructure & 2차 공급망 파급 효과</h5>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; font-size: 0.8rem;">
+                        <div style="background: rgba(0,0,0,0.3); padding: 0.75rem; border-radius: 6px;">
+                            <strong style="color: var(--accent-blue);">⚡ AI Infrastructure & Power</strong>
+                            <p id="step-power-impact" style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">분석 중...</p>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.3); padding: 0.75rem; border-radius: 6px;">
+                            <strong style="color: var(--accent-color);">💾 HBM & Memory</strong>
+                            <p id="step-hbm-impact" style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">분석 중...</p>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.3); padding: 0.75rem; border-radius: 6px;">
+                            <strong style="color: #f59e0b;">☁️ Cloud & Inference</strong>
+                            <p id="step-cloud-impact" style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">분석 중...</p>
+                        </div>
+                        <div style="background: rgba(0,0,0,0.3); padding: 0.75rem; border-radius: 6px;">
+                            <strong style="color: #8b5cf6;">🔬 Semiconductor & Foundry</strong>
+                            <p id="step-semi-impact" style="color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">분석 중...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QAS v3.0 Panel Workspace -->
+        <div id="qas-panel" class="workspace-panel" style="display:none;">
+            <div class="top-controls">
+                <div class="form-group">
+                    <label for="qas-date">분석 기준일</label>
+                    <input type="date" id="qas-date" class="form-control">
+                </div>
+                <button class="btn btn-primary" onclick="loadQASMatrix()">⚡ 4-Bucket & 8-Layer 매트릭스 실행</button>
+            </div>
+
+            <!-- QAS Summary Metric Row -->
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1.25rem;">
+                <div class="glass-card" style="border-left: 4px solid #10b981;">
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">🟢 Emerging Q (A)</div>
+                    <div id="count-emerging-q" style="font-size:1.8rem; font-weight:800; color:#34d399;">-</div>
+                    <div style="font-size:0.75rem; color:#9ca3af;">새로운 Q 공정/검사 발생</div>
+                </div>
+                <div class="glass-card" style="border-left: 4px solid #3b82f6;">
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">🔵 Q Acceleration (B)</div>
+                    <div id="count-q-accel" style="font-size:1.8rem; font-weight:800; color:#60a5fa;">-</div>
+                    <div style="font-size:0.75rem; color:#9ca3af;">매출/EPS 가속화 확인</div>
+                </div>
+                <div class="glass-card" style="border-left: 4px solid #f59e0b;">
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">🟡 Mature Q (C)</div>
+                    <div id="count-mature-q" style="font-size:1.8rem; font-weight:800; color:#fbbf24;">-</div>
+                    <div style="font-size:0.75rem; color:#9ca3af;">대중화된 Q 스토리 / 보유</div>
+                </div>
+                <div class="glass-card" style="border-left: 4px solid #ef4444;">
+                    <div style="font-size:0.8rem; color:var(--text-secondary);">🔴 Peak Q (D)</div>
+                    <div id="count-peak-q" style="font-size:1.8rem; font-weight:800; color:#f87171;">-</div>
+                    <div style="font-size:0.75rem; color:#9ca3af;">신규 주문 증가율 둔화 / 관망</div>
+                </div>
+            </div>
+
+            <!-- 2-Column Layout: Left 4-Bucket Chart, Right 8-Layer Scorecard Drawer -->
+            <div class="qas-layout">
+                <!-- Left: 4-Bucket Scatter Chart -->
+                <div class="qas-chart-wrapper">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem;">
+                        <h3 style="font-size:1.05rem; font-weight:700; color:#fff;">📊 Cycle Position vs Cycle Acceleration 사분면 매트릭스</h3>
+                        <div style="font-size:0.75rem; color:var(--text-secondary);">*차트 내 점을 클릭하면 우측에 8-Layer 상세가 로드됩니다.</div>
+                    </div>
+                    <div style="height: 440px; position: relative;">
+                        <canvas id="qasScatterChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Right: 8-Layer Scorecard Detail -->
+                <div id="qas-detail-panel" class="qas-scorecard-card">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
+                                <h3 id="detail-company-name" style="font-size:1.3rem; font-weight:800; color:#fff;">종목 선택 대기</h3>
+                                <span id="detail-ticker" style="font-size:0.8rem; color:var(--text-secondary);">------</span>
+                            </div>
+                            <div id="detail-close-price" style="font-size:1.1rem; font-weight:700; color:var(--text-primary);">- 원</div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.3rem;">
+                            <span id="detail-bucket-badge" class="badge badge-emerging" style="font-size:0.8rem; padding:0.25rem 0.6rem; border-radius:6px;">Bucket</span>
+                            <span id="detail-action-badge" class="badge action-buyable" style="font-size:0.8rem; padding:0.25rem 0.6rem; border-radius:6px;">ACTION</span>
+                        </div>
+                    </div>
+
+                    <!-- Action Reasoning Box -->
+                    <div style="background:rgba(255,255,255,0.03); border-left:3px solid #10b981; border-radius:6px; padding:0.75rem; font-size:0.85rem; line-height:1.5;">
+                        <div style="font-weight:700; color:#34d399; margin-bottom:0.25rem;">AIOS 실행 시사점 (Actionable Insight)</div>
+                        <div id="detail-reasoning" style="color:var(--text-primary);">차트의 점 또는 하단 목록에서 종목을 선택하세요.</div>
+                    </div>
+
+                    <!-- 8-Layer Bars -->
+                    <div class="layer-bar-group">
+                        <!-- Layer 1 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>① Industry Q Cycle</span>
+                                <span id="val-layer-1">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-1" class="layer-bar-fill" style="width:0%; background:#10b981;"></div></div>
+                        </div>
+                        <!-- Layer 2 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>② Q Quality (<span id="val-q-type" style="color:#60a5fa;">Complexity Q 1.5x</span>)</span>
+                                <span id="val-layer-2">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-2" class="layer-bar-fill" style="width:0%; background:#3b82f6;"></div></div>
+                        </div>
+                        <!-- Layer 3 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>③ Structural Alpha (<span id="val-data-conf" class="badge-conf-b" style="padding:1px 5px; border-radius:4px;">Conf B</span>)</span>
+                                <span id="val-layer-3">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-3" class="layer-bar-fill" style="width:0%; background:#8b5cf6;"></div></div>
+                        </div>
+                        <!-- Layer 4 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>④ Earnings Acceleration</span>
+                                <span id="val-layer-4">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-4" class="layer-bar-fill" style="width:0%; background:#06b6d4;"></div></div>
+                        </div>
+                        <!-- Layer 5 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>⑤ Cycle Position (초기성)</span>
+                                <span id="val-layer-5">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-5" class="layer-bar-fill" style="width:0%; background:#f59e0b;"></div></div>
+                        </div>
+                        <!-- Layer 6 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>⑥ Cycle Acceleration (가속도)</span>
+                                <span id="val-layer-6">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-6" class="layer-bar-fill" style="width:0%; background:#ec4899;"></div></div>
+                        </div>
+                        <!-- Layer 7 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>⑦ Normalized Valuation</span>
+                                <span id="val-layer-7">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-7" class="layer-bar-fill" style="width:0%; background:#64748b;"></div></div>
+                        </div>
+                        <!-- Layer 8 -->
+                        <div class="layer-bar-item">
+                            <div class="layer-bar-header">
+                                <span>⑧ Technical State (Minervini)</span>
+                                <span id="val-layer-8">0</span>
+                            </div>
+                            <div class="layer-bar-track"><div id="bar-layer-8" class="layer-bar-fill" style="width:0%; background:#10b981;"></div></div>
+                        </div>
+                    </div>
+
+                    <!-- Share Gain Evidence Chips -->
+                    <div>
+                        <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:0.4rem;">관측된 Share Gain 증거</div>
+                        <div id="detail-evidence-chips">
+                            <span class="evidence-chip">신규 글로벌 고객</span>
+                            <span class="evidence-chip">기존 고객 내 점유율 확대</span>
+                            <span class="evidence-chip">신규 공정 독점 공급</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom: 4-Bucket Filtered Stock Table -->
+            <div class="glass-card" style="margin-top:1.5rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <h3 style="font-size:1.1rem; font-weight:700; color:#fff;">📋 4-Bucket 종목 스크리닝 목록</h3>
+                    <div style="display:flex; gap:0.5rem;" id="qas-bucket-filters">
+                        <button class="btn btn-sm" onclick="filterQASTable('ALL')" style="background:rgba(255,255,255,0.1);">전체보기</button>
+                        <button class="btn btn-sm badge-emerging" onclick="filterQASTable('Emerging Q')">🟢 Emerging Q</button>
+                        <button class="btn btn-sm badge-accel" onclick="filterQASTable('Q Acceleration')">🔵 Q Acceleration</button>
+                        <button class="btn btn-sm badge-mature" onclick="filterQASTable('Mature Q')">🟡 Mature Q</button>
+                        <button class="btn btn-sm badge-peak" onclick="filterQASTable('Peak Q')">🔴 Peak Q</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>종목명(코드)</th>
+                                <th>현재가</th>
+                                <th>Bucket</th>
+                                <th>Action</th>
+                                <th>Q-Type</th>
+                                <th>신뢰도</th>
+                                <th>Cycle Position</th>
+                                <th>Cycle Accel</th>
+                                <th>선택</th>
+                            </tr>
+                        </thead>
+                        <tbody id="qas-table-body">
+                            <!-- Filled dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Screener Panel Workspace -->
+        <div id="screener-panel" class="workspace-panel">
+            <div class="top-controls">
+                <div class="form-group"><label for="screener-date">수집 기준일</label><input type="date" id="screener-date" class="form-control"></div>
+                <div class="form-group"><label for="screener-capital">투자 자산금액 (원화)</label><input type="number" id="screener-capital" class="form-control" value="10000000" step="1000000"></div>
+                <div class="form-group"><label for="screener-risk">단일 리스크 한도 (%)</label><input type="number" id="screener-risk" class="form-control" value="1.0" step="0.1"></div>
+                <div class="form-group checkbox-container" style="margin-bottom:0; justify-content:center; align-items:center;">
+                    <input type="checkbox" id="screener-ai" checked>
+                    <label for="screener-ai" style="margin-bottom:0; cursor:pointer;">DART/News 멀티 에이전트 분석</label>
+                </div>
+                <button class="btn" onclick="runScreener()">5대 기준 전체 조건 검색</button>
+            </div>
+            <div id="screener-results" class="result-container" style="display:none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; background: var(--bg-secondary); padding: 1rem 1.25rem; border-radius: 12px; border: 1px solid var(--border-color);">
+                    <div>
+                        <h3 style="color: #fff; font-size: 1.15rem; font-weight: 700;">📊 5대 선정 기준 발굴 리포트</h3>
+                        <span id="screener-summary-meta" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; display: inline-block;">수집 기준일: - | 총 발굴 종목: 0개</span>
+                    </div>
+                </div>
+                <div id="screener-cards-container" style="display: flex; flex-direction: column; gap: 2rem;">
+                    <!-- Filled dynamically with 5 rule cards -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Backtester Panel Workspace -->
+        <div id="backtester-panel" class="workspace-panel">
+            <div class="glass-card" style="margin-bottom:2rem;">
+                <h3 style="color:#fff; margin-bottom:1rem; font-size:1.2rem;">📊 백테스트 스튜디오 설정</h3>
+                <div style="display:flex; gap:2rem;">
+                    <div class="form-group" style="flex:1;">
+                        <label>A/B 테스트 규칙 선택</label>
+                        <div id="backtest-rules" style="background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y:auto;">
+                            <!-- Checkboxes loaded dynamically -->
+                        </div>
+                    </div>
+                    <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:1rem;">
+                        <div style="display:flex; gap:1rem;">
+                            <div class="form-group"><label for="backtest-start">시작 날짜</label><input type="date" id="backtest-start" class="form-control"></div>
+                            <div class="form-group"><label for="backtest-end">종료 날짜</label><input type="date" id="backtest-end" class="form-control"></div>
+                        </div>
+                        <div style="display:flex; gap:1rem;">
+                            <div class="form-group"><label for="backtest-holding">보유 일수</label><input type="number" id="backtest-holding" class="form-control" value="10"></div>
+                            <div class="form-group"><label for="backtest-capital">테스트 자산금액 (원)</label><input type="number" id="backtest-capital" class="form-control" value="100000000"></div>
+                        </div>
+                        <button class="btn btn-secondary" onclick="runBacktest()">백테스트 비교 실행</button>
+                    </div>
+                </div>
+            </div>
+            <div id="backtest-results" class="result-container" style="display:none;">
+                <h3 style="margin-bottom: 1rem; color: #fff;">백테스트 A/B 시뮬레이션 결과</h3>
+                <div id="compare-table-container"></div>
+                
+                <h3 style="margin-top: 2rem; margin-bottom: 1rem; color: #fff;">승리 전략(1위) 진입/청산 개별 기록</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>종목코드</th><th>진입일</th><th>진입가</th><th>청산일</th><th>청산가</th><th>수익률 (%)</th><th>순손익 (PnL)</th><th>청산 구분</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backtest-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="welcome-panel" class="empty-state" style="display:none;"></div>
+    </main>
+
+    <!-- AI Report Modal Drawer -->
+    <div id="report-modal" class="modal">
+        <div class="modal-content glass-card" style="background:#0a0c10;">
+            <div class="modal-header">
+                <div class="modal-title" id="modal-ticker-title">종목 AI 분석 요약</div>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modal-body-content"></div>
+        </div>
+    </div>
+
+<script>
+        // API Base URL (FastAPI 로컬 서빙 기준)
+        const API_BASE = window.location.origin;
+
+        // Initialize Page
+        document.addEventListener("DOMContentLoaded", () => {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            const todayStr = `${yyyy}-${mm}-${dd}`;
+            
+            document.getElementById("health-date").value = todayStr;
+            document.getElementById("screener-date").value = todayStr;
+            document.getElementById("backtest-end").value = todayStr;
+            
+            // Set backtest start to 14 days ago
+            const twoWeeksAgo = new Date();
+            twoWeeksAgo.setDate(today.getDate() - 14);
+            const yyyyStart = twoWeeksAgo.getFullYear();
+            const mmStart = String(twoWeeksAgo.getMonth() + 1).padStart(2, '0');
+            const ddStart = String(twoWeeksAgo.getDate()).padStart(2, '0');
+            const startStr = `${yyyyStart}-${mmStart}-${ddStart}`;
+            
+            document.getElementById("backtest-start").value = startStr;
+            
+            loadRules();
+            switchTab('dashboard');
+        });
+
+        // Load screening rules from API
+        async function loadRules() {
+            try {
+                const res = await fetch(`${API_BASE}/api/screener/rules`);
+                const data = await res.json();
+                
+                const screenerSelect = document.getElementById("screener-rule");
+                const backtestRulesDiv = document.getElementById("backtest-rules");
+                
+                if (screenerSelect) screenerSelect.innerHTML = "";
+                if (backtestRulesDiv) backtestRulesDiv.innerHTML = "";
+                
+                window.ruleDescriptions = {};
+                
+                data.rules.forEach((ruleObj, index) => {
+                    const rule = ruleObj.id;
+                    const labelName = ruleObj.name !== ruleObj.id ? ruleObj.name : (rule === 'stage2_minervini' ? 'Minervini Stage 2' : rule === 'vcp_setup' ? 'VCP Setup' : rule);
+                    window.ruleDescriptions[rule] = ruleObj.description;
+                    
+                    if (screenerSelect) {
+                        const opt1 = document.createElement("option");
+                        opt1.value = rule;
+                        opt1.textContent = labelName;
+                        screenerSelect.appendChild(opt1);
+                    }
+                    
+                    // A/B Test Checkbox Container
+                    const cbWrapper = document.createElement("div");
+                    cbWrapper.style.display = "flex";
+                    cbWrapper.style.flexDirection = "column";
+                    cbWrapper.style.padding = "8px 0";
+                    cbWrapper.style.borderBottom = index < data.rules.length - 1 ? "1px solid var(--border-color)" : "none";
+                    
+                    const cbContainer = document.createElement("label");
+                    cbContainer.style.display = "flex";
+                    cbContainer.style.alignItems = "center";
+                    cbContainer.style.gap = "8px";
+                    cbContainer.style.cursor = "pointer";
+                    
+                    const cb = document.createElement("input");
+                    cb.type = "checkbox";
+                    cb.value = rule;
+                    cb.className = "backtest-rule-cb";
+                    if (rule === 'vcp_setup') cb.checked = true; // Default
+                    
+                    const span = document.createElement("span");
+                    span.style.fontWeight = "600";
+                    span.textContent = labelName;
+                    
+                    cbContainer.appendChild(cb);
+                    cbContainer.appendChild(span);
+                    cbWrapper.appendChild(cbContainer);
+                    
+                    const descSpan = document.createElement("span");
+                    descSpan.style.fontSize = "0.8rem";
+                    descSpan.style.color = "var(--text-secondary)";
+                    descSpan.style.marginLeft = "24px";
+                    descSpan.style.marginTop = "4px";
+                    descSpan.textContent = ruleObj.description;
+                    cbWrapper.appendChild(descSpan);
+                    
+                    backtestRulesDiv.appendChild(cbWrapper);
+                });
+                
+                if (screenerSelect) {
+                    screenerSelect.addEventListener('change', (e) => {
+                        const desc = window.ruleDescriptions[e.target.value] || "";
+                        const descElem = document.getElementById("screener-rule-desc");
+                        if (descElem) descElem.textContent = desc;
+                    });
+                    
+                    if (data.rules.length > 0) {
+                        screenerSelect.value = data.rules[0].id;
+                        screenerSelect.dispatchEvent(new Event('change'));
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to load rules:", err);
+            }
+        }
+
+        const SCREENER_RULES = [
+            { id: 'market_leaders', name: '주도주 모멘텀 (Market Leaders)', desc: '상대강도(RS) 상위 및 거래량 모멘텀 우수 주도주' },
+            { id: 'vcp_setup', name: 'VCP 수축 수급 유입 (VCP Setup)', desc: '변동성 수축 패턴 완성 및 돌파 직전 종목' },
+            { id: 'stage2_minervini', name: '미너비니 2단계 상승추세 (Stage 2)', desc: '이평선 정배열 및 52주 고가 인근 상승 추세선 종목' },
+            { id: 'market_leaders_loose', name: '주도주 완화 조건 (Market Leaders Loose)', desc: '상대 강도가 양호한 관심 후보 종목군' },
+            { id: 'all_stocks', name: '전 종목 스크리닝 (All Stocks)', desc: '기본 기술적 기준 충족 종목 전체' }
+        ];
+
+        // Switch Left panel Tabs
+        function switchTab(tab) {
+            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+            
+            document.getElementById("screener-panel").style.display = "none";
+            document.getElementById("backtester-panel").style.display = "none";
+            document.getElementById("health-panel").style.display = "none";
+            document.getElementById("narrative-panel").style.display = "none";
+            const qp = document.getElementById("qas-panel");
+            if(qp) qp.style.display = "none";
+            const dp = document.getElementById("dashboard-panel");
+            if(dp) dp.style.display = "none";
+            
+            document.getElementById("screener-results").style.display = "none";
+            document.getElementById("backtest-results").style.display = "none";
+            document.getElementById("health-results").style.display = "none";
+            document.getElementById("narrative-results").style.display = "none";
+            document.getElementById("welcome-panel").style.display = "none";
+            
+            if (tab === 'dashboard') {
+                document.querySelector("[onclick=\"switchTab('dashboard')\"]").classList.add("active");
+                if(dp) dp.style.display = "block";
+                checkMarketHealthForDashboard();
+            } else if (tab === 'qas') {
+                document.querySelector("[onclick=\"switchTab('qas')\"]").classList.add("active");
+                if(qp) qp.style.display = "block";
+                loadQASMatrix();
+            } else if (tab === 'health') {
+                document.querySelector("[onclick=\"switchTab('health')\"]").classList.add("active");
+                document.getElementById("health-panel").style.display = "block";
+                checkMarketHealth();
+            } else if (tab === 'narrative') {
+                document.querySelector("[onclick=\"switchTab('narrative')\"]").classList.add("active");
+                document.getElementById("narrative-panel").style.display = "block";
+                loadNarrativePresetsList();
+            } else if (tab === 'screen') {
+                document.querySelector("[onclick=\"switchTab('screen')\"]").classList.add("active");
+                document.getElementById("screener-panel").style.display = "block";
+            } else if (tab === 'backtest') {
+                document.querySelector("[onclick=\"switchTab('backtest')\"]").classList.add("active");
+                document.getElementById("backtester-panel").style.display = "block";
+            }
+        }
+        
+        // ==========================================
+        // QAS v3.0 4-Bucket & 8-Layer Logic
+        // ==========================================
+        let qasData = null;
+        let qasScatterChartInstance = null;
+        let currentQASTableFilter = 'ALL';
+
+        async function loadQASMatrix() {
+            const dateInput = document.getElementById("qas-date");
+            if (dateInput && !dateInput.value) {
+                const screenDate = document.getElementById("screener-date");
+                dateInput.value = (screenDate && screenDate.value) ? screenDate.value : new Date().toISOString().split("T")[0];
+            }
+            const targetDate = dateInput ? dateInput.value : "";
+            
+            showLoading("QAS 4-Bucket & 8-Layer 매트릭스 연산 중...");
+            try {
+                const url = targetDate ? `${API_BASE}/api/screener/qas-matrix?target_date=${targetDate}` : `${API_BASE}/api/screener/qas-matrix`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error("QAS 매트릭스 데이터를 불러오지 못했습니다.");
+                qasData = await res.json();
+                
+                // 1. 요약 카운트 갱신
+                const buckets = qasData.buckets || {};
+                const emList = buckets["Emerging Q"] || [];
+                const qaList = buckets["Q Acceleration"] || [];
+                const maList = buckets["Mature Q"] || [];
+                const pkList = buckets["Peak Q"] || [];
+                
+                document.getElementById("count-emerging-q").innerText = `${emList.length}개`;
+                document.getElementById("count-q-accel").innerText = `${qaList.length}개`;
+                document.getElementById("count-mature-q").innerText = `${maList.length}개`;
+                document.getElementById("count-peak-q").innerText = `${pkList.length}개`;
+                
+                // 2. 2D Scatter 차트 렌더링
+                renderQASScatterChart(qasData.profiles);
+                
+                // 3. 테이블 렌더링
+                renderQASTable(qasData.profiles);
+                
+                // 4. 첫 번째 종목 자동 선택
+                if (qasData.profiles && qasData.profiles.length > 0) {
+                    selectQASStock(qasData.profiles[0].ticker);
+                }
+            } catch (err) {
+                console.error("loadQASMatrix error:", err);
+                alert("QAS 분석 오류: " + err.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function renderQASScatterChart(profiles) {
+            const ctx = document.getElementById("qasScatterChart");
+            if (!ctx) return;
+            
+            if (qasScatterChartInstance) {
+                qasScatterChartInstance.destroy();
+            }
+            
+            // Bucket별 데이터 분할
+            const emPoints = [];
+            const qaPoints = [];
+            const maPoints = [];
+            const pkPoints = [];
+            
+            profiles.forEach(p => {
+                const pt = {
+                    x: p.cycle_position,
+                    y: p.cycle_acceleration,
+                    profile: p
+                };
+                if (p.bucket === "Emerging Q") emPoints.push(pt);
+                else if (p.bucket === "Q Acceleration") qaPoints.push(pt);
+                else if (p.bucket === "Mature Q") maPoints.push(pt);
+                else pkPoints.push(pt);
+            });
+            
+            qasScatterChartInstance = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: '🟢 Emerging Q (A)',
+                            data: emPoints,
+                            backgroundColor: '#10b981',
+                            borderColor: '#34d399',
+                            borderWidth: 2,
+                            pointRadius: 8,
+                            pointHoverRadius: 12
+                        },
+                        {
+                            label: '🔵 Q Acceleration (B)',
+                            data: qaPoints,
+                            backgroundColor: '#3b82f6',
+                            borderColor: '#60a5fa',
+                            borderWidth: 2,
+                            pointRadius: 8,
+                            pointHoverRadius: 12
+                        },
+                        {
+                            label: '🟡 Mature Q (C)',
+                            data: maPoints,
+                            backgroundColor: '#f59e0b',
+                            borderColor: '#fbbf24',
+                            borderWidth: 2,
+                            pointRadius: 7,
+                            pointHoverRadius: 11
+                        },
+                        {
+                            label: '🔴 Peak Q (D)',
+                            data: pkPoints,
+                            backgroundColor: '#ef4444',
+                            borderColor: '#f87171',
+                            borderWidth: 2,
+                            pointRadius: 7,
+                            pointHoverRadius: 11
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (evt, elements) => {
+                        if (elements && elements.length > 0) {
+                            const firstPoint = elements[0];
+                            const dataset = qasScatterChartInstance.data.datasets[firstPoint.datasetIndex];
+                            const item = dataset.data[firstPoint.index];
+                            if (item && item.profile) {
+                                selectQASStock(item.profile.ticker);
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f3f4f6', font: { family: 'Inter', size: 12 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const p = context.raw.profile;
+                                    return [
+                                        `${p.company_name} (${p.ticker}) - [${p.action}]`,
+                                        `버킷: ${p.bucket} | Q-Type: ${p.q_type}`,
+                                        `Cycle Pos: ${p.cycle_position} | Accel: ${p.cycle_acceleration}`,
+                                        `현재가: ${p.close_price.toLocaleString()}원`
+                                    ];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Cycle Position (← 성숙/피크 | 초기 단계 →)',
+                                color: '#9ca3af',
+                                font: { family: 'Inter', size: 12, weight: 'bold' }
+                            },
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: '#9ca3af' }
+                        },
+                        y: {
+                            min: 0,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Cycle Acceleration (↑ 수주/EPS 가속도 폭발)',
+                                color: '#9ca3af',
+                                font: { family: 'Inter', size: 12, weight: 'bold' }
+                            },
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: '#9ca3af' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function selectQASStock(ticker) {
+            if (!qasData || !qasData.profiles) return;
+            const p = qasData.profiles.find(item => item.ticker === ticker);
+            if (!p) return;
+            
+            // Header
+            document.getElementById("detail-company-name").innerText = p.company_name;
+            document.getElementById("detail-ticker").innerText = p.ticker;
+            document.getElementById("detail-close-price").innerText = `${p.close_price.toLocaleString()} 원`;
+            
+            // Bucket Badge
+            const bBadge = document.getElementById("detail-bucket-badge");
+            bBadge.className = "badge";
+            bBadge.innerText = p.bucket;
+            if (p.bucket === "Emerging Q") bBadge.classList.add("badge-emerging");
+            else if (p.bucket === "Q Acceleration") bBadge.classList.add("badge-accel");
+            else if (p.bucket === "Mature Q") bBadge.classList.add("badge-mature");
+            else bBadge.classList.add("badge-peak");
+            
+            // Action Badge
+            const aBadge = document.getElementById("detail-action-badge");
+            aBadge.className = "badge";
+            aBadge.innerText = p.action;
+            if (p.action === "BUYABLE") aBadge.classList.add("action-buyable");
+            else if (p.action === "WATCH") aBadge.classList.add("action-watch");
+            else if (p.action === "HOLD") aBadge.classList.add("action-hold");
+            else if (p.action === "REDUCE") aBadge.classList.add("action-reduce");
+            else aBadge.classList.add("action-avoid");
+            
+            // Reasoning
+            document.getElementById("detail-reasoning").innerText = p.action_reasoning;
+            
+            // Q-Type & Confidence
+            document.getElementById("val-q-type").innerText = p.q_type;
+            const confElem = document.getElementById("val-data-conf");
+            confElem.className = "";
+            confElem.innerText = `Conf ${p.data_confidence}`;
+            if (p.data_confidence === "A") confElem.classList.add("badge-conf-a");
+            else if (p.data_confidence === "B") confElem.classList.add("badge-conf-b");
+            else confElem.classList.add("badge-conf-c");
+            
+            // 8-Layers Bar & Value
+            const setLayer = (idNum, val) => {
+                const valElem = document.getElementById(`val-layer-${idNum}`);
+                const barElem = document.getElementById(`bar-layer-${idNum}`);
+                if (valElem) valElem.innerText = val.toFixed(1);
+                if (barElem) barElem.style.width = `${Math.min(100, Math.max(0, val))}%`;
+            };
+            
+            setLayer(1, p.industry_q_cycle);
+            setLayer(2, p.q_quality_score);
+            setLayer(3, p.structural_alpha);
+            setLayer(4, p.earnings_acceleration);
+            setLayer(5, p.cycle_position);
+            setLayer(6, p.cycle_acceleration);
+            setLayer(7, p.normalized_valuation);
+            setLayer(8, p.technical_state);
+            
+            // Share Gain Evidence Chips
+            const chipsContainer = document.getElementById("detail-evidence-chips");
+            if (chipsContainer) {
+                const ev = p.evidence_details || {};
+                const list = [
+                    { label: "신규 글로벌 고객", active: ev.new_global_customer },
+                    { label: "기존 고객 내 공급 확대", active: ev.increased_customer_share },
+                    { label: "신규 공정 독점 공급", active: ev.monopoly_exclusive_process },
+                    { label: "반복 수주 확인", active: ev.repeat_orders },
+                    { label: "고객 CAPEX 대비 수주 급증", active: ev.faster_order_growth_than_capex }
+                ];
+                chipsContainer.innerHTML = list.map(item => `
+                    <span class="evidence-chip ${item.active ? 'active' : ''}">
+                        ${item.active ? '✓' : '•'} ${item.label}
+                    </span>
+                `).join("");
+            }
+        }
+
+        function renderQASTable(profiles) {
+            const tbody = document.getElementById("qas-table-body");
+            if (!tbody) return;
+            tbody.innerHTML = "";
+            
+            const filtered = profiles.filter(p => {
+                if (currentQASTableFilter === 'ALL') return true;
+                return p.bucket === currentQASTableFilter;
+            });
+            
+            filtered.forEach(p => {
+                const tr = document.createElement("tr");
+                tr.style.cursor = "pointer";
+                tr.onclick = () => selectQASStock(p.ticker);
+                
+                let bClass = "badge-emerging";
+                if (p.bucket === "Q Acceleration") bClass = "badge-accel";
+                else if (p.bucket === "Mature Q") bClass = "badge-mature";
+                else if (p.bucket === "Peak Q") bClass = "badge-peak";
+                
+                let aClass = "action-buyable";
+                if (p.action === "WATCH") aClass = "action-watch";
+                else if (p.action === "HOLD") aClass = "action-hold";
+                else if (p.action === "REDUCE") aClass = "action-reduce";
+                else if (p.action === "AVOID") aClass = "action-avoid";
+                
+                tr.innerHTML = `
+                    <td style="font-weight:700; color:#fff;">${p.company_name} <span style="font-size:0.75rem; color:var(--text-secondary);">(${p.ticker})</span></td>
+                    <td style="font-weight:600;">${p.close_price.toLocaleString()}원</td>
+                    <td><span class="badge ${bClass}">${p.bucket}</span></td>
+                    <td><span class="badge ${aClass}">${p.action}</span></td>
+                    <td style="font-size:0.8rem; color:#60a5fa;">${p.q_type}</td>
+                    <td><span class="badge badge-conf-${p.data_confidence.toLowerCase()}">Class ${p.data_confidence}</span></td>
+                    <td style="font-weight:700; color:#fbbf24;">${p.cycle_position}</td>
+                    <td style="font-weight:700; color:#ec4899;">${p.cycle_acceleration}</td>
+                    <td><button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); selectQASStock('${p.ticker}')">선택</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterQASTable(bucketName) {
+            currentQASTableFilter = bucketName;
+            if (qasData && qasData.profiles) {
+                renderQASTable(qasData.profiles);
+            }
+        }
+        
+        async function checkMarketHealthForDashboard() {
+            try {
+                const targetDate = document.getElementById("health-date").value;
+                const res = await fetch(`${API_BASE}/api/screener/market-health?target_date=${targetDate}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const regime = data.market_regime;
+                const score = data.health_score || (data.details_json && data.details_json.health_score) || 50;
+                
+                document.getElementById("dash-health-score").innerText = parseFloat(score).toFixed(1);
+                document.getElementById("dash-health-regime").innerText = regime;
+                
+                if (regime === 'Bull' || regime === 'Constructive') {
+                    document.getElementById("dash-health-regime").style.color = "var(--accent-color)";
+                } else if (regime === 'Risk Off') {
+                    document.getElementById("dash-health-regime").style.color = "var(--accent-red)";
+                }
+            } catch(e) {}
+        }
+
+        // Narrative Engine Preset & Analysis Functions
+        window.narrativePresets = [];
+
+        async function loadNarrativePresetsList() {
+            try {
+                const res = await fetch(`${API_BASE}/api/narrative/presets`);
+                if (!res.ok) return;
+                const data = await res.json();
+                window.narrativePresets = data;
+                
+                // 프리셋 목록 갱신 (탭 진입 시 자동 분석 실행 제거 -> 로딩 시간 즉시 해제)
+                const select = document.getElementById("narrative-preset-select");
+                if (select && data.length > 0) {
+                    select.innerHTML = '<option value="">-- 직접 입력 / 프리셋 선택 --</option>';
+                    data.forEach((p, idx) => {
+                        const opt = document.createElement("option");
+                        opt.value = p.id;
+                        opt.innerText = `${idx + 1}. ${p.name || p.title}`;
+                        select.appendChild(opt);
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to load narrative presets:", err);
+            }
+        }
+
+        function loadNarrativePreset() {
+            const selectVal = document.getElementById("narrative-preset-select").value;
+            if (!selectVal) return;
+            const preset = window.narrativePresets.find(p => p.id === selectVal);
+            if (preset) {
+                document.getElementById("narrative-url").value = "";
+                document.getElementById("narrative-title").value = preset.title;
+                document.getElementById("narrative-source").value = preset.source;
+                document.getElementById("narrative-ticker").value = preset.ticker;
+                document.getElementById("narrative-content").value = preset.content;
+            }
+        }
+
+        function isURL(str) {
+            if (!str) return false;
+            const s = str.trim();
+            if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("www.")) return true;
+            if (s.length < 300 && (s.includes("news.") || s.includes("article") || s.includes(".co.kr") || s.includes(".com") || s.includes(".net")) && s.includes("/")) return true;
+            return false;
+        }
+
+        async function fetchArticleFromURL(explicitUrl) {
+            let urlInput = typeof explicitUrl === "string" ? explicitUrl.trim() : "";
+            if (!urlInput) {
+                urlInput = document.getElementById("narrative-url").value.trim();
+            }
+            
+            // 제목이나 본문 란에 URL을 넣었을 경우 스마트 감지
+            if (!urlInput) {
+                const contentInput = document.getElementById("narrative-content").value.trim();
+                const titleInput = document.getElementById("narrative-title").value.trim();
+                if (isURL(contentInput)) {
+                    urlInput = contentInput;
+                } else if (isURL(titleInput)) {
+                    urlInput = titleInput;
+                }
+            }
+
+            if (!urlInput) {
+                alert("기사 URL 링크를 먼저 입력해주세요. (예: https://www.dt.co.kr/...)");
+                return false;
+            }
+            
+            showLoading("기사 링크에서 제목, 매체명, 본문 내용을 자동 추출하는 중...");
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/narrative/fetch-url`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url: urlInput })
+                });
+                
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.detail || "기사 추출에 실패했습니다.");
+                }
+                
+                const data = await res.json();
+                
+                if (data.title) document.getElementById("narrative-title").value = data.title;
+                if (data.source) document.getElementById("narrative-source").value = data.source;
+                if (data.content) document.getElementById("narrative-content").value = data.content;
+                if (document.getElementById("narrative-url")) document.getElementById("narrative-url").value = data.url || urlInput;
+                
+                document.getElementById("narrative-preset-select").value = "";
+                return true;
+                
+            } catch (err) {
+                console.error(err);
+                alert("기사 URL 추출 실패: " + err.message);
+                return false;
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function autoFetchArticleFromURL() {
+            const urlInput = document.getElementById("narrative-url").value.trim();
+            if (isURL(urlInput)) {
+                fetchArticleFromURL(urlInput);
+            }
+        }
+
+        function autoCheckPastedURL() {
+            const content = document.getElementById("narrative-content").value.trim();
+            const title = document.getElementById("narrative-title").value.trim();
+            const url = document.getElementById("narrative-url").value.trim();
+
+            if (isURL(url)) {
+                fetchArticleFromURL(url);
+            } else if (isURL(content)) {
+                fetchArticleFromURL(content);
+            } else if (isURL(title)) {
+                fetchArticleFromURL(title);
+            }
+        }
+
+        async function runNarrativeAnalysis() {
+            let title = document.getElementById("narrative-title").value.trim();
+            let source = document.getElementById("narrative-source").value.trim() || "뉴스 기사";
+            let ticker = document.getElementById("narrative-ticker").value.trim() || "";
+            let content = document.getElementById("narrative-content").value.trim();
+            const urlInput = document.getElementById("narrative-url") ? document.getElementById("narrative-url").value.trim() : "";
+
+            // 감지된 URL이 있는 경우 기사 자동 추출 먼저 실행
+            let detectedUrl = "";
+            if (isURL(urlInput)) detectedUrl = urlInput;
+            else if (isURL(content)) detectedUrl = content;
+            else if (isURL(title)) detectedUrl = title;
+
+            if (detectedUrl || (!title && !content)) {
+                const fetched = await fetchArticleFromURL(detectedUrl || urlInput);
+                if (fetched) {
+                    title = document.getElementById("narrative-title").value.trim();
+                    source = document.getElementById("narrative-source").value.trim() || "뉴스 기사";
+                    content = document.getElementById("narrative-content").value.trim();
+                }
+            }
+
+            if (!title && !content) {
+                alert("기사 URL 링크 또는 제목/본문 내용을 입력해 주세요.");
+                return;
+            }
+
+            setLoading(true);
+
+            try {
+                // 1. Analyze Article (17-Step AI Analyst)
+                const analyzeRes = await fetch(`${API_BASE}/api/narrative/analyze`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title, content, source, ticker })
+                });
+                if (!analyzeRes.ok) throw new Error("17단계 서사 분석 실패");
+                const aData = await analyzeRes.json();
+
+                // 2. Fetch Weak Signals
+                const weakRes = await fetch(`${API_BASE}/api/narrative/weak-signals`);
+                const weakData = await weakRes.json();
+
+                // Select cluster ID based on keywords
+                const isPowerCluster = (title + content).toLowerCase().includes("nvlink") || (title + content).toLowerCase().includes("transformer") || (title + content).toLowerCase().includes("power");
+                const clusterId = isPowerCluster ? "TRANSFORMER_POWER_CRISIS" : "AI_SEARCH_REVOLT";
+
+                // 3. Fetch Knowledge Graph
+                const graphRes = await fetch(`${API_BASE}/api/narrative/graph?cluster_id=${clusterId}`);
+                const graphData = await graphRes.json();
+
+                // 4. Evaluate Fusion Engine
+                const sigScore = aData.signal_score_detail ? aData.signal_score_detail.total_signal_score : 50.0;
+                const activeCluster = weakData.clusters.find(c => c.narrative_cluster_id === clusterId) || weakData.clusters[0];
+                const weakStrength = activeCluster ? activeCluster.evaluation.strength_score : 50.0;
+
+                const targetDate = document.getElementById("health-date") ? document.getElementById("health-date").value : "2026-07-22";
+                const fusionRes = await fetch(`${API_BASE}/api/narrative/fusion-eval`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        signal_score: sigScore,
+                        weak_signal_strength: weakStrength,
+                        target_date: targetDate,
+                        ticker: ticker
+                    })
+                });
+                const fusionData = await fusionRes.json();
+
+                // Render Narrative Dashboard UI
+                renderNarrativeResults(aData, activeCluster, graphData, fusionData);
+
+                document.getElementById("narrative-results").style.display = "block";
+            } catch (err) {
+                console.error(err);
+                alert("서사 분석 중 오류가 발생했습니다: " + err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function renderNarrativeResults(analysis, weakCluster, graph, fusion) {
+            // Header summary
+            document.getElementById("narrative-header-summary").innerText = analysis.article_summary || "서사적 분석이 완료되었습니다.";
+            document.getElementById("narrative-status-tag").innerText = analysis.narrative_reinforcement || "Reinforcing Narrative";
+
+            // Signal vs Noise Scores
+            const sigDetail = analysis.signal_score_detail || {};
+            const sigScore = sigDetail.total_signal_score || 50.0;
+            const noiseScore = analysis.noise_score || 20.0;
+
+            document.getElementById("val-signal-score").innerText = sigScore.toFixed(1);
+            document.getElementById("val-noise-score").innerText = noiseScore.toFixed(1);
+
+            // Stars
+            const starElem = document.getElementById("narrative-stars");
+            if (sigScore >= 85) starElem.innerText = "★★★★★";
+            else if (sigScore >= 70) starElem.innerText = "★★★★☆";
+            else if (sigScore >= 50) starElem.innerText = "★★★☆☆";
+            else starElem.innerText = "★☆☆☆☆";
+
+            // 5 Breakdown metrics
+            document.getElementById("m-novelty").innerText = (sigDetail.novelty || 0).toFixed(1);
+            document.getElementById("m-structural").innerText = (sigDetail.structural_impact || 0).toFixed(1);
+            document.getElementById("m-second-order").innerText = (sigDetail.second_order_effect || 0).toFixed(1);
+            document.getElementById("m-lead-time").innerText = (sigDetail.lead_time || 0).toFixed(1);
+            document.getElementById("m-consensus").innerText = (sigDetail.consensus || 0).toFixed(1);
+
+            // Fusion Guide
+            document.getElementById("fusion-total-score").innerText = fusion.fusion_score + "점";
+            document.getElementById("fusion-pos-size").innerText = fusion.recommended_position_size_pct + "%";
+            document.getElementById("fusion-rec-action").innerText = fusion.recommended_action;
+
+            const fBadge = document.getElementById("fusion-confidence-badge");
+            fBadge.innerText = fusion.confidence;
+            fBadge.className = `badge badge-${fusion.confidence_badge || 'info'}`;
+
+            const overrideBox = document.getElementById("fusion-override-box");
+            if (fusion.special_override) {
+                overrideBox.innerText = fusion.override_message;
+                overrideBox.style.display = "block";
+            } else {
+                overrideBox.style.display = "none";
+            }
+
+            // Weak Signal Inspector
+            if (weakCluster) {
+                const evalData = weakCluster.evaluation;
+                document.getElementById("weak-signal-status").innerText = `${evalData.status} (${evalData.strength_score}점)`;
+                document.getElementById("weak-signal-desc").innerText = evalData.status_desc;
+
+                // Sources
+                const srcContainer = document.getElementById("weak-signal-sources");
+                srcContainer.innerHTML = "";
+                weakCluster.sources.forEach(s => {
+                    const badge = document.createElement("span");
+                    badge.className = "badge badge-info";
+                    badge.style.fontSize = "0.75rem";
+                    badge.innerText = `📰 ${s.name} (${s.date})`;
+                    srcContainer.appendChild(badge);
+                });
+
+                // Timeline
+                const tlContainer = document.getElementById("weak-signal-timeline");
+                tlContainer.innerHTML = "";
+                weakCluster.timeline.forEach(t => {
+                    const item = document.createElement("div");
+                    item.style.borderLeft = "2px solid var(--accent-blue)";
+                    item.style.paddingLeft = "8px";
+                    item.innerHTML = `<strong style="color: var(--accent-blue);">${t.date}</strong>: <span style="color: #fff;">${t.event}</span>`;
+                    tlContainer.appendChild(item);
+                });
+
+                document.getElementById("graph-supply-link").innerText = `* 파급 밸류체인 경로: ${weakCluster.supply_chain_link}`;
+            }
+
+            // Knowledge Graph Visualizer
+            const graphVis = document.getElementById("narrative-graph-visualizer");
+            graphVis.innerHTML = "";
+            if (graph && graph.nodes) {
+                const chainRow = document.createElement("div");
+                chainRow.style.display = "flex";
+                chainRow.style.alignItems = "center";
+                chainRow.style.gap = "8px";
+                chainRow.style.flexWrap = "wrap";
+
+                graph.nodes.forEach((node, idx) => {
+                    const nBox = document.createElement("div");
+                    nBox.style.background = node.color || "rgba(59, 130, 246, 0.2)";
+                    nBox.style.color = "#fff";
+                    nBox.style.padding = "6px 12px";
+                    nBox.style.borderRadius = "8px";
+                    nBox.style.fontSize = "0.8rem";
+                    nBox.style.fontWeight = "600";
+                    nBox.style.boxShadow = "0 2px 6px rgba(0,0,0,0.3)";
+                    nBox.innerHTML = `<div style="font-size: 0.65rem; opacity: 0.8;">[${node.type}]</div>${node.label}`;
+                    chainRow.appendChild(nBox);
+
+                    if (idx < graph.nodes.length - 1) {
+                        const arrow = document.createElement("div");
+                        arrow.style.color = "var(--text-secondary)";
+                        arrow.style.fontSize = "0.9rem";
+                        arrow.innerText = "➔";
+                        chainRow.appendChild(arrow);
+                    }
+                });
+                graphVis.appendChild(chainRow);
+            }
+
+            // 17-Step Inspector Fields
+            document.getElementById("step-market-view").innerText = analysis.market_view || "분석 중";
+            document.getElementById("step-missed-meaning").innerText = analysis.missed_meaning || "분석 중";
+            document.getElementById("step-impact-6m").innerText = analysis.impact_6m || "분석 중";
+            document.getElementById("step-impact-12m").innerText = analysis.impact_12m || "분석 중";
+
+            // Winners
+            const wBox = document.getElementById("step-winners");
+            wBox.innerHTML = "";
+            (analysis.winners || []).forEach(w => {
+                const tag = document.createElement("span");
+                tag.className = "badge badge-success";
+                tag.style.fontSize = "0.75rem";
+                tag.innerText = `🏆 ${w}`;
+                wBox.appendChild(tag);
+            });
+
+            // Losers
+            const lBox = document.getElementById("step-losers");
+            lBox.innerHTML = "";
+            (analysis.losers || []).forEach(l => {
+                const tag = document.createElement("span");
+                tag.className = "badge badge-danger";
+                tag.style.fontSize = "0.75rem";
+                tag.innerText = `📉 ${l}`;
+                lBox.appendChild(tag);
+            });
+
+            // 2nd order impact text
+            document.getElementById("step-power-impact").innerText = analysis.power_impact || "영향 미미";
+            document.getElementById("step-hbm-impact").innerText = analysis.hbm_impact || "영향 미미";
+            document.getElementById("step-cloud-impact").innerText = analysis.cloud_impact || "영향 미미";
+            document.getElementById("step-semi-impact").innerText = analysis.semiconductor_impact || "영향 미미";
+        }
+
+        // Show/Hide Loading overlay
+        function showLoading(text) {
+            const loadingElem = document.getElementById("loading");
+            if (!loadingElem) return;
+            if (text === false) {
+                hideLoading();
+                return;
+            }
+            loadingElem.style.display = "flex";
+            const textChild = loadingElem.querySelector("div:nth-child(2)");
+            if (textChild) {
+                if (typeof text === 'string') {
+                    textChild.innerText = text;
+                } else {
+                    textChild.innerText = "AI 분석 및 연산 중...";
+                }
+            }
+        }
+
+        function hideLoading() {
+            const loadingElem = document.getElementById("loading");
+            if (loadingElem) {
+                loadingElem.style.display = "none";
+                const textChild = loadingElem.querySelector("div:nth-child(2)");
+                if (textChild) textChild.innerText = "AI 분석 및 연산 중...";
+            }
+        }
+
+        function setLoading(isLoading) {
+            if (isLoading) showLoading();
+            else hideLoading();
+            document.getElementById("welcome-panel").style.display = "none";
+            const dp = document.getElementById("dashboard-panel"); if(dp) dp.style.display = "none";
+        }
+
+        // Market Health API Call
+        async function checkMarketHealth() {
+            setLoading(true);
+            const targetDate = document.getElementById("health-date").value;
+            
+            document.getElementById("screener-results").style.display = "none";
+            document.getElementById("backtest-results").style.display = "none";
+            document.getElementById("health-results").style.display = "none";
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/screener/market-health?target_date=${targetDate}`);
+                if (!res.ok) {
+                    throw new Error("HTTP error " + res.status);
+                }
+                const data = await res.json();
+                
+                // Populate elements
+                const regime = data.market_regime;
+                const badge = document.getElementById("health-regime-badge");
+                badge.innerText = regime;
+                
+                // Color badges based on regime
+                badge.style.boxShadow = "none";
+                if (regime === 'Bull') {
+                    badge.style.backgroundColor = "var(--accent-color)";
+                    badge.style.boxShadow = "0 0 15px rgba(16, 185, 129, 0.4)";
+                } else if (regime === 'Constructive') {
+                    badge.style.backgroundColor = "var(--accent-blue)";
+                    badge.style.boxShadow = "0 0 15px rgba(59, 130, 246, 0.4)";
+                } else if (regime === 'Neutral') {
+                    badge.style.backgroundColor = "#eab308"; // yellow
+                    badge.style.boxShadow = "0 0 15px rgba(234, 179, 8, 0.4)";
+                } else if (regime === 'Weakening') {
+                    badge.style.backgroundColor = "#f97316"; // orange
+                    badge.style.boxShadow = "0 0 15px rgba(249, 115, 22, 0.4)";
+                } else {
+                    badge.style.backgroundColor = "var(--accent-red)";
+                    badge.style.boxShadow = "0 0 15px rgba(239, 68, 68, 0.4)";
+                }
+                
+                // Halt banner
+                if (regime === 'Risk Off') {
+                    document.getElementById("health-halt-banner").style.display = "flex";
+                    document.getElementById("health-ok-banner").style.display = "none";
+                } else {
+                    document.getElementById("health-halt-banner").style.display = "none";
+                    document.getElementById("health-ok-banner").style.display = "flex";
+                }
+                
+                // Allocations
+                document.getElementById("health-max-pos").innerText = parseFloat(data.max_position_size).toFixed(1) + "%";
+                document.getElementById("health-max-entries").innerText = data.max_new_entries + "회";
+                document.getElementById("health-cash-ratio").innerText = parseFloat(data.cash_ratio).toFixed(1) + "%";
+                document.getElementById("health-risk-budget").innerText = parseFloat(data.risk_budget).toFixed(2) + "%";
+                
+                // Scores
+                document.getElementById("score-setup-density").innerText = parseFloat(data.setup_density_score).toFixed(0);
+                document.getElementById("score-breakout-quality").innerText = parseFloat(data.breakout_quality_score).toFixed(0);
+                document.getElementById("score-strategy-stress").innerText = parseFloat(data.strategy_stress_score).toFixed(0);
+                document.getElementById("score-edge-confidence").innerText = parseFloat(data.edge_confidence_score).toFixed(0);
+                document.getElementById("score-leadership-breadth").innerText = parseFloat(data.leadership_breadth_score).toFixed(0);
+                
+                const details = data.details_json || {};
+                const healthScore = (data.health_score !== undefined && data.health_score !== null) ? data.health_score : (details.health_score || 50.0);
+
+                // AI Briefing
+                if (details.ai_briefing) {
+                    document.getElementById("health-briefing-text").innerText = details.ai_briefing;
+                } else {
+                    document.getElementById("health-briefing-text").innerText = `현재 시장은 ${regime} 국면이며, 종합 건강 점수는 ${parseFloat(healthScore).toFixed(1)}점입니다.`;
+                }
+
+                // Market Breadth Stats
+                if (details.market_breadth) {
+                    const mb = details.market_breadth;
+                    document.getElementById("breadth-ma200").innerText = mb.above_ma200_pct + "%";
+                    document.getElementById("breadth-ma50").innerText = mb.above_ma50_pct + "%";
+                    document.getElementById("breadth-ad-ratio").innerText = mb.ad_ratio_pct + "%";
+                }
+
+                // Sector Table
+                const sectorTable = document.getElementById("health-sector-table-body");
+                sectorTable.innerHTML = "";
+                const grp = details.group_action;
+                const sector_rs = grp.sector_relative_strength;
+                const sector_conc = grp.leader_concentration;
+                
+                // Sort sectors by RS and slice TOP 5 Short-List
+                const sortedSectors = Object.keys(sector_rs).sort((a,b) => sector_rs[b] - sector_rs[a]).slice(0, 5);
+                sortedSectors.forEach((sec, idx) => {
+                    const tr = document.createElement("tr");
+                    const rankBadge = idx === 0 ? `<span class="badge badge-success" style="margin-right: 6px;">1위</span>` :
+                                      idx === 1 ? `<span class="badge badge-info" style="margin-right: 6px;">2위</span>` :
+                                      idx === 2 ? `<span class="badge badge-info" style="margin-right: 6px;">3위</span>` :
+                                      `<span style="color: var(--text-secondary); margin-right: 8px; font-size: 0.8rem;">${idx+1}위</span>`;
+                    tr.innerHTML = `
+                        <td style="padding: 0.6rem 0.5rem;">${rankBadge}<strong>${sec}</strong></td>
+                        <td style="padding: 0.6rem 0.5rem; font-weight: 600; color: var(--accent-color);">${parseFloat(sector_rs[sec]).toFixed(1)}점</td>
+                        <td style="padding: 0.6rem 0.5rem; font-weight: 600; color: var(--accent-blue);">${parseInt(sector_conc[sec] || 0)}개 종목</td>
+                    `;
+                    sectorTable.appendChild(tr);
+                });
+                
+                // Weight Guide
+                document.getElementById("health-weight-guide").innerText = `업종(Sector) ${parseFloat(data.sector_weight).toFixed(0)}% / 개별(Individual) ${parseFloat(data.individual_weight).toFixed(0)}%`;
+                
+                // Self learning questions
+                const sl = details.self_learning;
+                
+                setLearningAnswer("learn-q1", sl.setups_increasing);
+                setLearningAnswer("learn-q2", sl.breakouts_improving);
+                setLearningAnswer("learn-q3", sl.stops_increasing);
+                setLearningAnswer("learn-q4", sl.leaders_expanding);
+                setLearningAnswer("learn-q5", sl.edge_improving);
+                
+                document.getElementById("health-results").style.display = "block";
+            } catch (err) {
+                console.error(err);
+                alert("시장 건전성 데이터를 불러오는데 실패했습니다: " + err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+        
+        function setLearningAnswer(elementId, val) {
+            const el = document.getElementById(elementId);
+            if (val) {
+                el.innerText = "예 (Yes)";
+                el.className = "learning-answer yes";
+            } else {
+                el.innerText = "아니오 (No)";
+                el.className = "learning-answer no";
+            }
+        }
+        
+        async function validateMacro() {
+            const targetDate = document.getElementById("health-date").value;
+            const hypothesis = document.getElementById("macro-hypothesis").value;
+            
+            if (!hypothesis || hypothesis.trim() === "") {
+                alert("검증할 거시 가설을 입력해주세요.");
+                return;
+            }
+            
+            const displayDiv = document.getElementById("macro-validation-display");
+            displayDiv.style.display = "none";
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/screener/market-health/validate-macro`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        target_date: targetDate,
+                        hypothesis: hypothesis
+                    })
+                });
+                
+                if (!res.ok) throw new Error("HTTP error " + res.status);
+                const data = await res.json();
+                
+                document.getElementById("macro-result-conclusion").innerText = data.conclusion;
+                document.getElementById("macro-result-score").innerText = data.truth_score + "/100";
+                
+                // Set color of score
+                const scoreSpan = document.getElementById("macro-result-score");
+                if (data.is_valid) {
+                    scoreSpan.style.color = "var(--accent-color)";
+                } else {
+                    scoreSpan.style.color = "var(--accent-red)";
+                }
+                
+                // Render Evidence Tags (Mira Engine Style)
+                const evContainer = document.getElementById("macro-evidence-container");
+                if (evContainer) {
+                    evContainer.innerHTML = "";
+
+                    if (data.bullish_evidences && data.bullish_evidences.length > 0) {
+                        data.bullish_evidences.forEach(ev => {
+                            const item = document.createElement("div");
+                            item.style.fontSize = "0.8rem";
+                            item.style.padding = "5px 10px";
+                            item.style.borderRadius = "6px";
+                            item.style.backgroundColor = "rgba(16, 185, 129, 0.15)";
+                            item.style.color = "var(--accent-color)";
+                            item.style.border = "1px solid rgba(16, 185, 129, 0.3)";
+                            item.innerText = `🟢 [상승 증거] ${ev}`;
+                            evContainer.appendChild(item);
+                        });
+                    }
+
+                    if (data.bearish_evidences && data.bearish_evidences.length > 0) {
+                        data.bearish_evidences.forEach(ev => {
+                            const item = document.createElement("div");
+                            item.style.fontSize = "0.8rem";
+                            item.style.padding = "5px 10px";
+                            item.style.borderRadius = "6px";
+                            item.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
+                            item.style.color = "var(--accent-red)";
+                            item.style.border = "1px solid rgba(239, 68, 68, 0.3)";
+                            item.innerText = `🔴 [리스크 경고] ${ev}`;
+                            evContainer.appendChild(item);
+                        });
+                    }
+                }
+
+                displayDiv.style.display = "block";
+            } catch (err) {
+                alert("거시 가설 검증 실패: " + err.message);
+            }
+        }
+
+        // Run Screener API call
+        async function runScreener() {
+            setLoading(true);
+            document.getElementById("screener-results").style.display = "none";
+            document.getElementById("backtest-results").style.display = "none";
+            document.getElementById("health-results").style.display = "none";
+            
+            const date = document.getElementById("screener-date").value;
+            const capital = parseFloat(document.getElementById("screener-capital").value);
+            const risk = parseFloat(document.getElementById("screener-risk").value);
+            const runAi = document.getElementById("screener-ai").checked;
+
+            try {
+                const promises = SCREENER_RULES.map(ruleObj => 
+                    fetch(`${API_BASE}/api/screener/run`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            rule_name: ruleObj.id,
+                            target_date: date,
+                            run_ai_analysis: runAi,
+                            capital: capital,
+                            risk_pct: risk
+                        })
+                    }).then(res => {
+                        if (!res.ok) throw new Error(`${ruleObj.name} 실행 실패`);
+                        return res.json();
+                    }).catch(err => {
+                        console.error(`Rule ${ruleObj.id} error:`, err);
+                        return { rule_name: ruleObj.id, candidate_count: 0, candidates: [], error: err.message };
+                    })
+                );
+
+                const results = await Promise.all(promises);
+                renderScreenerResults(results, date);
+            } catch (err) {
+                alert("스크리너 실행 중 오류가 발생했습니다: " + err.message);
+                document.getElementById("welcome-panel").style.display = "flex";
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Render Screener candidates across 5 rule cards
+        function renderScreenerResults(resultsArray, targetDate) {
+            const container = document.getElementById("screener-cards-container");
+            container.innerHTML = "";
+
+            const uniqueStrictTickers = new Set();
+            let allStocksCount = 0;
+
+            // Compute unique strict candidates vs all stocks universe
+            resultsArray.forEach(r => {
+                if (r.rule_name === 'all_stocks') {
+                    allStocksCount = r.candidate_count || 0;
+                } else if (r.candidates) {
+                    r.candidates.forEach(c => uniqueStrictTickers.add(c.ticker));
+                }
+            });
+
+            SCREENER_RULES.forEach((ruleInfo) => {
+                const ruleResult = resultsArray.find(r => r.rule_name === ruleInfo.id) || { candidate_count: 0, candidates: [] };
+                const count = ruleResult.candidate_count || 0;
+
+                const card = document.createElement("div");
+                card.className = "panel";
+                card.style.backgroundColor = "var(--bg-secondary)";
+                card.style.border = "1px solid var(--border-color)";
+                card.style.borderRadius = "14px";
+                card.style.padding = "1.5rem";
+
+                let rowsHtml = "";
+                if (count === 0) {
+                    rowsHtml = `<tr><td colspan="10" style="text-align: center; color: var(--text-secondary); padding: 2rem;">해당 기준에 부합하는 종목이 없습니다.</td></tr>`;
+                } else {
+                    ruleResult.candidates.forEach(c => {
+                        const pos = c.position_sizing;
+                        const companyNameEscaped = escapeHtml(c.company_name || c.ticker);
+                        const aiReportEscaped = c.ai_report ? escapeHtml(c.ai_report) : '';
+                        rowsHtml += `
+                            <tr>
+                                <td style="font-weight: 700; color: var(--accent-blue);">${c.company_name ? `${c.company_name} (${c.ticker})` : c.ticker}</td>
+                                <td>${c.close.toLocaleString()}원</td>
+                                <td>${c.atr.toLocaleString(undefined, {maximumFractionDigits: 1})}원</td>
+                                <td style="font-weight: 600;">${c.rs_score.toFixed(1)}</td>
+                                <td>${c.vcp_score > 0 ? `<span class="badge badge-success">VCP ${c.vcp_score}점</span>` : '대기'}</td>
+                                <td style="font-weight: 700; color: #fff;">${pos.shares.toLocaleString()}주</td>
+                                <td style="font-weight: 600;">${pos.allocation_pct.toFixed(1)}% ${pos.is_capped ? '⚠️' : ''}</td>
+                                <td style="color: var(--accent-red); font-weight: 500;">${pos.stop_loss.toLocaleString()}원</td>
+                                <td style="color: var(--accent-color); font-weight: 500;">${pos.target.toLocaleString()}원</td>
+                                <td>
+                                    <button class="btn-table-action" onclick="showReport('${c.ticker}', '${companyNameEscaped}', \`${aiReportEscaped}\`, ${c.close}, ${pos.stop_loss}, ${pos.target})">상세 분석</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                card.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+                        <div>
+                            <h4 style="color: #fff; font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                                ${ruleInfo.name}
+                            </h4>
+                            <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">${ruleInfo.desc}</p>
+                        </div>
+                        <span class="badge ${count > 0 ? 'badge-success' : 'badge-info'}" style="font-size: 0.85rem; padding: 0.35rem 0.75rem;">
+                            ${count}개 종목 발굴
+                        </span>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>종목코드</th>
+                                    <th>현재 종가</th>
+                                    <th>ATR(14)</th>
+                                    <th>RS 점수</th>
+                                    <th>VCP 정보</th>
+                                    <th>매수 수량</th>
+                                    <th>투입 비중 (%)</th>
+                                    <th>손절가</th>
+                                    <th>목표가</th>
+                                    <th>AI 리포트</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById("screener-summary-meta").innerText = `수집 기준일: ${targetDate} | 핵심 전략 엄선 종목: ${uniqueStrictTickers.size}개 (중복제거) | 전체 모니터링 유니버스: ${allStocksCount}개`;
+            document.getElementById("screener-results").style.display = "block";
+        }
+
+        // Run Backtester API call
+        async function runBacktest() {
+            setLoading(true);
+            document.getElementById("screener-results").style.display = "none";
+            document.getElementById("backtest-results").style.display = "none";
+            document.getElementById("health-results").style.display = "none";
+
+            const checkboxes = document.querySelectorAll(".backtest-rule-cb:checked");
+            if (checkboxes.length === 0) {
+                alert("테스트할 규칙을 최소 1개 이상 선택해주세요.");
+                setLoading(false);
+                return;
+            }
+            const selectedRules = Array.from(checkboxes).map(cb => cb.value);
+
+            const start = document.getElementById("backtest-start").value;
+            const end = document.getElementById("backtest-end").value;
+            const holding = parseInt(document.getElementById("backtest-holding").value);
+            const capital = parseFloat(document.getElementById("backtest-capital").value);
+
+            try {
+                const res = await fetch(`${API_BASE}/api/backtest/compare`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        rule_names: selectedRules,
+                        start_date: start,
+                        end_date: end,
+                        holding_days: holding,
+                        capital: capital
+                    })
+                });
+
+                if (!res.ok) throw new Error("Backtester failed");
+
+                const data = await res.json();
+                renderBacktestResults(data);
+            } catch (err) {
+                alert("백테스트 실행 실패: " + err.message);
+                document.getElementById("welcome-panel").style.display = "flex";
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // Render Backtest results stats & logs
+        function renderBacktestResults(data) {
+            // Hide the old single-strategy stats grid
+            const statsGrids = document.querySelectorAll("#backtest-results .stats-grid");
+            if(statsGrids.length > 0) statsGrids[0].style.display = "none";
+            
+            // A/B Comparison Rendering
+            const container = document.getElementById("compare-table-container");
+            container.innerHTML = "";
+            
+            // Filter valid rules (those that didn't fail completely)
+            const validRules = Object.keys(data).filter(rule => data[rule].summary && Object.keys(data[rule].summary).length > 0);
+            
+            if (validRules.length === 0) {
+                const firstRule = Object.keys(data)[0];
+                const errorMsg = firstRule && data[firstRule].error ? data[firstRule].error : "해당 기간에 백테스트를 수행할 수 없거나, 유효한 영업일 데이터가 없습니다.";
+                container.innerHTML = `<div style="padding: 20px; text-align: center; color: var(--accent-red); background: rgba(239, 68, 68, 0.1); border-radius: 8px;">
+                    <h3 style="margin-bottom: 10px;">⚠️ 백테스트 데이터를 불러올 수 없습니다</h3>
+                    <p>${errorMsg}</p>
+                </div>`;
+                document.getElementById("backtest-results").style.display = "block";
+                return;
+            }
+
+            // Sort by strategy return
+            const sortedRules = validRules.sort((a, b) => {
+                const retA = data[a].summary.strategy_return_pct || -999;
+                const retB = data[b].summary.strategy_return_pct || -999;
+                return retB - retA;
+            });
+
+            // Zero trades warning
+            const allZeroTrades = sortedRules.every(rule => data[rule].summary.total_trades === 0);
+            if (allZeroTrades) {
+                const warningDiv = document.createElement("div");
+                warningDiv.style.marginBottom = "15px";
+                warningDiv.style.padding = "15px";
+                warningDiv.style.backgroundColor = "rgba(245, 158, 11, 0.1)";
+                warningDiv.style.color = "var(--text-primary)";
+                warningDiv.style.borderLeft = "4px solid #f59e0b";
+                warningDiv.style.borderRadius = "4px";
+                warningDiv.innerHTML = `⚠️ <strong>선택한 기간 내에 조건에 부합하는 종목이 전혀 발견되지 않았습니다.</strong> 거래 내역은 없으나 지수(KOSPI/KOSDAQ)의 수익률 변화는 확인할 수 있습니다.`;
+                container.appendChild(warningDiv);
+            }
+            
+            const table = document.createElement("table");
+            table.className = "table";
+            table.innerHTML = `
+                <thead>
+                    <tr>
+                        <th>전략 이름</th>
+                        <th>총 누적 수익률 (전략)</th>
+                        <th>알파 (vs 코스피)</th>
+                        <th>순이익금</th>
+                        <th>승률</th>
+                        <th>총 거래횟수</th>
+                        <th>Profit Factor</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            `;
+            const tbody = table.querySelector("tbody");
+            
+            // Extract benchmark returns from the first result
+            let kospiRet = 0;
+            let kosdaqRet = 0;
+            if (sortedRules.length > 0 && data[sortedRules[0]].summary) {
+                kospiRet = data[sortedRules[0]].summary.kospi_return_pct || 0;
+                kosdaqRet = data[sortedRules[0]].summary.kosdaq_return_pct || 0;
+            }
+            
+            const benchmarkDiv = document.createElement("div");
+            benchmarkDiv.style.marginBottom = "15px";
+            benchmarkDiv.style.padding = "10px";
+            benchmarkDiv.style.backgroundColor = "var(--bg-secondary)";
+            benchmarkDiv.style.borderRadius = "8px";
+            benchmarkDiv.innerHTML = `
+                <span style="font-weight: 600; margin-right: 15px;">📊 해당 기간 벤치마크 수익률:</span>
+                <span style="margin-right: 15px;">KOSPI <strong style="color: ${kospiRet > 0 ? 'var(--accent-color)' : kospiRet < 0 ? 'var(--accent-red)' : ''}">${kospiRet > 0 ? '+' : ''}${kospiRet.toFixed(2)}%</strong></span>
+                <span>KOSDAQ <strong style="color: ${kosdaqRet > 0 ? 'var(--accent-color)' : kosdaqRet < 0 ? 'var(--accent-red)' : ''}">${kosdaqRet > 0 ? '+' : ''}${kosdaqRet.toFixed(2)}%</strong></span>
+            `;
+            container.appendChild(benchmarkDiv);
+            
+            sortedRules.forEach((rule, idx) => {
+                const summary = data[rule].summary;
+                if (!summary || Object.keys(summary).length === 0) return;
+                
+                const stratRet = summary.strategy_return_pct || 0;
+                const alpha = summary.outperformance_pct || 0;
+                
+                const tr = document.createElement("tr");
+                // Highlight the winner
+                if(idx === 0 && sortedRules.length > 1) {
+                    tr.style.backgroundColor = "rgba(43, 218, 142, 0.05)";
+                    tr.style.borderLeft = "4px solid var(--accent-color)";
+                }
+                
+                tr.innerHTML = `
+                    <td style="font-weight: bold; color: var(--accent-blue);">
+                        ${idx === 0 && sortedRules.length > 1 ? '🏆 ' : ''}${rule}
+                    </td>
+                    <td style="font-weight: 700; color: ${stratRet > 0 ? 'var(--accent-color)' : stratRet < 0 ? 'var(--accent-red)' : ''}">
+                        ${stratRet > 0 ? '+' : ''}${stratRet.toFixed(2)}%
+                    </td>
+                    <td style="font-weight: 600; color: ${alpha > 0 ? 'var(--accent-color)' : alpha < 0 ? 'var(--accent-red)' : ''}">
+                        ${alpha > 0 ? '+' : ''}${alpha.toFixed(2)}%p
+                    </td>
+                    <td>${summary.net_profit.toLocaleString()}원</td>
+                    <td>${summary.win_rate.toFixed(1)}%</td>
+                    <td>${summary.total_trades}건</td>
+                    <td>${summary.profit_factor.toFixed(2)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            container.appendChild(table);
+            
+            // Time-series Chart Rendering
+            const chartCanvas = document.createElement("canvas");
+            chartCanvas.id = "equity-chart";
+            chartCanvas.style.marginTop = "30px";
+            chartCanvas.style.marginBottom = "20px";
+            chartCanvas.height = 120; // Relative height for Chart.js responsive
+            container.appendChild(chartCanvas);
+
+            // Prepare datasets
+            const colors = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
+            let datasets = [];
+            let labels = [];
+            
+            // Add KOSPI benchmark if available
+            if (sortedRules.length > 0 && data[sortedRules[0]].kospi_daily && data[sortedRules[0]].kospi_daily.length > 0) {
+                const kospi = data[sortedRules[0]].kospi_daily;
+                labels = kospi.map(d => d.date);
+                datasets.push({
+                    label: 'KOSPI (벤치마크)',
+                    data: kospi.map(d => d.equity),
+                    borderColor: '#6b7280',
+                    borderDash: [5, 5],
+                    borderWidth: 2,
+                    fill: false,
+                    pointRadius: 0
+                });
+            }
+            
+            // Add strategy equity curves
+            sortedRules.forEach((rule, idx) => {
+                const daily_eq = data[rule].daily_equity;
+                if (daily_eq && daily_eq.length > 0) {
+                    if (labels.length === 0) {
+                        labels = daily_eq.map(d => d.date);
+                    }
+                    datasets.push({
+                        label: rule,
+                        data: daily_eq.map(d => d.equity),
+                        borderColor: colors[idx % colors.length],
+                        borderWidth: idx === 0 ? 3 : 2, // Highlight the best one
+                        fill: false,
+                        pointRadius: 0,
+                        tension: 0.1
+                    });
+                }
+            });
+
+            // Destroy previous chart instance if exists
+            if (window.equityChart instanceof Chart) {
+                window.equityChart.destroy();
+            }
+
+            // Draw new chart
+            const ctx = document.getElementById("equity-chart").getContext("2d");
+            window.equityChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#f3f4f6' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += Math.round(context.parsed.y).toLocaleString() + '원';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#9ca3af', maxTicksLimit: 10 },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        },
+                        y: {
+                            ticks: { color: '#9ca3af' },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        }
+                    }
+                }
+            });
+
+            // For the detailed trade log, we'll just show the trades of the best performing strategy.
+            const bestRule = sortedRules[0];
+            const bestSummary = data[bestRule].summary;
+            const bestTrades = data[bestRule].trades;
+            
+            // Set Individual Trade Logs Title
+            const tableBody = document.getElementById("backtest-table-body");
+            tableBody.innerHTML = "";
+
+            if (!bestTrades || bestTrades.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 3rem;">기간 내 발생한 거래가 없습니다.</td></tr>`;
+            } else {
+                bestTrades.forEach(t => {
+                    const row = document.createElement("tr");
+                    const pnlClass = t.pnl > 0 ? 'color: var(--accent-color);' : t.pnl < 0 ? 'color: var(--accent-red);' : '';
+                    
+                    row.innerHTML = `
+                        <td style="font-weight: 700; color: var(--accent-blue);">${t.ticker}</td>
+                        <td>${t.entry_date}</td>
+                        <td>${t.entry_price.toLocaleString()}원</td>
+                        <td>${t.exit_date}</td>
+                        <td>${t.exit_price.toLocaleString()}원</td>
+                        <td style="${pnlClass} font-weight: 600;">${t.return_pct > 0 ? '+' : ''}${t.return_pct.toFixed(2)}%</td>
+                        <td style="${pnlClass} font-weight: 600;">${t.pnl > 0 ? '+' : ''}${t.pnl.toLocaleString(undefined, {maximumFractionDigits: 0})}원</td>
+                        <td>
+                            <span class="badge ${t.exit_reason === 'Stop Loss' ? 'badge-danger' : t.exit_reason === 'Target Limit' ? 'badge-success' : 'badge-info'}">
+                                ${t.exit_reason === 'Stop Loss' ? '손절청산' : t.exit_reason === 'Target Limit' ? '익절청산' : '만기청산'}
+                            </span>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+
+            document.getElementById("backtest-results").style.display = "block";
+        }
+
+        let myChartInstance = null;
+
+        // Open/Close AI report & Chart Modal
+        async function showReport(ticker, companyName, reportText, closePrice, stopLoss, targetPrice) {
+            document.getElementById("modal-ticker-title").textContent = `${companyName} (${ticker}) 상세 종합 분석`;
+            
+            const displayReportText = reportText.trim() ? reportText : 
+                `<span style="color: var(--text-secondary); font-style: italic;">실시간 AI 정성분석 보고서가 없습니다.<br>스크리너 실행 시 'DART/News 멀티 에이전트 분석 병행' 옵션을 체크하고 실행해주시면 기업 공시와 뉴스를 결합한 분석 리포트가 함께 생성됩니다.</span>`;
+
+            // Layout the dual panels
+            const formattedHtml = `
+                <div class="modal-grid">
+                    <div class="chart-card">
+                        <div style="font-weight:600; font-size:0.85rem; color:var(--text-secondary); display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                            <span>차트 및 지표 추세 (최대 120영업일)</span>
+                            <span id="chart-loading-indicator" style="font-size:0.8rem; color:var(--accent-blue);">주가 데이터를 불러오는 중...</span>
+                        </div>
+                        <div style="position:relative; height:360px; width:100%;">
+                            <canvas id="ticker-chart"></canvas>
+                        </div>
+                        <div class="chart-legend-custom">
+                            <div class="legend-item"><div class="legend-color" style="background:#3b82f6;"></div>종가</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#fbbf24;"></div>MA20</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#f97316;"></div>MA50</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#a855f7;"></div>MA200</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#10b981; height: 3px; border-radius: 0;"></div>VCP 돌파/목표선</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#ef4444; height: 3px; border-radius: 0;"></div>손절선</div>
+                            <div class="legend-item"><div class="legend-color" style="background:#fbbf24; border-radius:50%; width:10px; height:10px;"></div>VCP 수축점</div>
+                        </div>
+                    </div>
+                    <div class="report-container">
+                        <div class="report-section">
+                            <div class="report-section-title">CIO 최종 포트폴리오 가이드 및 AI 분석</div>
+                            <div class="report-text">${displayReportText}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById("modal-body-content").innerHTML = formattedHtml;
+            document.getElementById("report-modal").style.display = "flex";
+
+            // Fetch chart data
+            const date = document.getElementById("screener-date").value;
+            try {
+                const res = await fetch(`${API_BASE}/api/screener/chart/${ticker}?target_date=${date}`);
+                if (!res.ok) throw new Error("Chart API failed");
+                const data = await res.json();
+                
+                document.getElementById("chart-loading-indicator").style.display = "none";
+                renderChart(data.points, stopLoss, targetPrice);
+            } catch (err) {
+                document.getElementById("chart-loading-indicator").textContent = "차트 로드 실패";
+                document.getElementById("chart-loading-indicator").style.color = "var(--accent-red)";
+                console.error("Failed to load chart data:", err);
+            }
+        }
+
+        function renderChart(points, stopLoss, targetPrice) {
+            const ctx = document.getElementById("ticker-chart").getContext("2d");
+            
+            const labels = points.map(p => p.date);
+            const closes = points.map(p => p.close);
+            const ma20s = points.map(p => p.ma20);
+            const ma50s = points.map(p => p.ma50);
+            const ma200s = points.map(p => p.ma200);
+            
+            // VCP 수축 표식 점들 (vcp_count > 0 인 시점의 종가)
+            const vcpPoints = points.map(p => p.vcp_count > 0 ? p.close : null);
+            
+            // 수평선 (손절선, 목표선/돌파선)
+            const stopLosses = new Array(points.length).fill(stopLoss);
+            const targetPrices = new Array(points.length).fill(targetPrice);
+
+            if (myChartInstance) {
+                myChartInstance.destroy();
+            }
+
+            myChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '종가',
+                            data: closes,
+                            borderColor: '#3b82f6',
+                            borderWidth: 2.5,
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'MA20',
+                            data: ma20s,
+                            borderColor: '#fbbf24',
+                            borderWidth: 1.2,
+                            borderDash: [3, 3],
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: 'MA50',
+                            data: ma50s,
+                            borderColor: '#f97316',
+                            borderWidth: 1.2,
+                            borderDash: [3, 3],
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: 'MA200',
+                            data: ma200s,
+                            borderColor: '#a855f7',
+                            borderWidth: 1.2,
+                            borderDash: [3, 3],
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: 'VCP 돌파/목표선',
+                            data: targetPrices,
+                            borderColor: '#10b981',
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: '손절선',
+                            data: stopLosses,
+                            borderColor: '#ef4444',
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        {
+                            label: 'VCP 수축점',
+                            data: vcpPoints,
+                            borderColor: '#eab308',
+                            backgroundColor: '#fbbf24',
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            showLine: false,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: '#1f2937',
+                            titleColor: '#fff',
+                            bodyColor: '#d1d5db',
+                            borderColor: 'rgba(255,255,255,0.08)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.03)'
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                maxTicksLimit: 8,
+                                font: { size: 10 }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.03)'
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                callback: function(value) {
+                                    return value.toLocaleString() + '원';
+                                },
+                                font: { size: 10 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function closeModal() {
+            document.getElementById("report-modal").style.display = "none";
+            if (myChartInstance) {
+                myChartInstance.destroy();
+                myChartInstance = null;
+            }
+        }
+
+        // --- PDF Generation Logic ---
+        async function downloadReportPDF() {
+            const dateInput = document.getElementById("health-date").value;
+            if (!dateInput) {
+                alert("기준일을 먼저 선택해주세요.");
+                return;
+            }
+            
+            showLoading("애널리스트 리포트 생성 중... (AI 작성에 약 10~20초 소요됩니다)");
+            
+            try {
+                // 1. Fetch Market Health
+                const healthRes = await fetch(`${API_BASE}/api/screener/market-health?target_date=${dateInput}`);
+                if (!healthRes.ok) throw new Error("건전성 데이터를 가져오지 못했습니다.");
+                const healthData = await healthRes.json();
+                
+                // 2. Fetch Screener Data (stage2_minervini)
+                const screenRes = await fetch(`${API_BASE}/api/screener/run`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        rule_name: "stage2_minervini",
+                        target_date: dateInput,
+                        run_ai_analysis: false
+                    })
+                });
+                if (!screenRes.ok) throw new Error("스크리닝 데이터를 가져오지 못했습니다.");
+                const screenData = await screenRes.json();
+                
+                // 3. Generate Narrative Report via AI
+                const reportRes = await fetch(`${API_BASE}/api/narrative/report`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        market_health: healthData,
+                        candidates: screenData.candidates || []
+                    })
+                });
+                
+                if (!reportRes.ok) {
+                    throw new Error("리포트 생성에 실패했습니다.");
+                }
+                
+                const reportData = await reportRes.json();
+                
+                // 4. HTML string for PDF
+                const reportContent = `
+                    <div style="padding: 40px; font-family: 'Inter', sans-serif; color: #111; background: #fff; width: 800px;">
+                        <div style="text-align: center; border-bottom: 2px solid #3b82f6; padding-bottom: 20px; margin-bottom: 30px;">
+                            <h1 style="color: #1e3a8a; margin-bottom: 10px;">Investment OS Analyst Report</h1>
+                            <p style="color: #64748b; font-size: 14px;">Date: ${dateInput}</p>
+                        </div>
+                        <div style="line-height: 1.6; font-size: 14px;">
+                            ${reportData.report_html}
+                        </div>
+                        <div style="margin-top: 40px; text-align: center; font-size: 10px; color: #94a3b8;">
+                            Generated by Adaptive Investment OS
+                        </div>
+                    </div>
+                `;
+                
+                // 5. Generate PDF using html2pdf
+                const opt = {
+                    margin:       10,
+                    filename:     `Analyst_Report_${dateInput}.pdf`,
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2, useCORS: true },
+                    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                };
+                
+                html2pdf().set(opt).from(reportContent).save();
+                
+            } catch (err) {
+                console.error(err);
+                alert("오류 발생: " + err.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Utilities
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+    <div id="pdf-report-container" style="display:none;"></div>
+</body>
+</html>

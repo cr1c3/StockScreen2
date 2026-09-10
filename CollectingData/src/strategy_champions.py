@@ -109,6 +109,8 @@ def run_strategies():
         
         pl.col("Close").rolling_mean(window_size=20).over("Ticker").alias("MA_20"),
         pl.col("Close").rolling_mean(window_size=50).over("Ticker").alias("MA_50"),
+        pl.col("Close").rolling_mean(window_size=120).over("Ticker").alias("MA_120"),
+        pl.col("Close").rolling_mean(window_size=150).over("Ticker").alias("MA_150"),
         pl.col("Close").rolling_mean(window_size=200).over("Ticker").alias("MA_200"),
         
         pl.col("Volume").rolling_mean(window_size=5).over("Ticker").alias("Vol_MA_5"),
@@ -119,6 +121,7 @@ def run_strategies():
         (pl.col("Close") * pl.col("Volume")).rolling_mean(window_size=20).over("Ticker").alias("Value_MA_20"),
         
         pl.col("High").rolling_max(window_size=250).over("Ticker").alias("High_52W"),
+        pl.col("Low").rolling_min(window_size=250).over("Ticker").alias("Low_52W"),
         pl.col("High").rolling_max(window_size=50).over("Ticker").shift(1).over("Ticker").alias("Prev_High_50"),
         pl.col("Low").rolling_min(window_size=50).over("Ticker").shift(1).over("Ticker").alias("Prev_Low_50"),
         
@@ -138,8 +141,11 @@ def run_strategies():
         pl.col("Close").rolling_mean(window_size=50).over("Ticker").alias("WMA_10"),
         pl.col("Close").rolling_mean(window_size=150).over("Ticker").alias("WMA_30"),
         pl.col("Volume").rolling_mean(window_size=20).over("Ticker").alias("WVol_MA4"),
+        pl.col("Close").rolling_std(window_size=5).over("Ticker").alias("STD_5"),
+        pl.col("Close").rolling_std(window_size=20).over("Ticker").alias("STD_20"),
     ]).with_columns([
-        pl.col("MA_200").shift(20).over("Ticker").alias("Prev_MA_200_20")
+        pl.col("MA_200").shift(20).over("Ticker").alias("Prev_MA_200_20"),
+        (pl.col("STD_5") / pl.when(pl.col("STD_20") > 0).then(pl.col("STD_20")).otherwise(1.0)).fill_null(1.0).alias("Tightness")
     ])
 
     latest_date = df_ind.select(pl.col("Date").max()).item()
@@ -180,56 +186,34 @@ def run_strategies():
         df_merged = df_merged.with_columns(pl.lit(50.0).alias("RS_Rank_Pct"))
     
     # =============================================================
-    # S1. 래리 윌리엄스 돌파 (Volatility Breakout)
-    # 개선: ATR-14 기반 K-Factor 동적 계산 (변동성이 낮으면 작은 K 사용)
-    # =============================================================
-    if regime == "BULL":
-        base_k = 0.5
-        value_threshold = 5_000_000_000
-    elif regime == "SIDEWAYS":
-        base_k = 0.6
-        value_threshold = 3_000_000_000
-    else:  # BEAR
-        base_k = 0.7
-        value_threshold = 5_000_000_000
-
-    # ATR 비율로 K-Factor 동적 조정: ATR/Close가 낮으면 K 낮춤
-    # 단순화: 이미 base_k에 국면 반영, ATR은 손절/목표가에 활용
-    k_factor = base_k
-
-    df_s1 = df_merged.with_columns(
-        (pl.col("Open") + (pl.col("Prev_High") - pl.col("Prev_Low")) * k_factor).alias("Target_Price")
-    ).filter(
-        (pl.col("Close") > pl.col("Target_Price")) & (pl.col("Value") > value_threshold)
-    ).with_columns([
-        (pl.col("Close") / pl.col("Target_Price") - 1).alias("Breakout_Margin"),
-        (pl.col("Close") / pl.col("Target_Price") * 100 - 100).alias("Score")
-    ]).sort("Score", descending=True).head(30)
-    
-    format_output(df_s1, f"S1. 래리 윌리엄스 돌파 (K={k_factor})", [
-        ("Close", lambda x: f"{x:,.0f}원"), 
-        ("Target_Price", lambda x: f"돌파선 {x:,.0f}원"), 
-        ("Breakout_Margin", lambda x: f"강도: {x*100:.1f}%")
-    ], "champ_larry.json", regime)
-
-    # =============================================================
     # S2. 마크 미너비니 VCP (개선: 주봉 피벗 포인트 돌파 조건 추가)
     # Vol_MA_10 수축 기준 + 돌파 1.3x + 주봉 MA 가중 우대
     # =============================================================
     if regime == "BEAR":
+        # 하락장 완화 조건: 200일선 90% 근접 허용, 52주 저가 대비 20% 상승, 고가 30% 이내
         df_s2 = df_merged.filter(
-            (pl.col("Close") >= pl.col("High_52W") * 0.80) &     # 20% 이내
-            (pl.col("Vol_MA_10") < pl.col("Vol_MA_20")) &        # 수축 확인
-            (pl.col("Volume") > pl.col("Vol_MA_20") * 1.3) &     # 거래량 돌파
+            (pl.col("Close") > pl.col("MA_200") * 0.90) &
+            (pl.col("Close") >= pl.col("Low_52W") * 1.20) &
+            (pl.col("Close") >= pl.col("High_52W") * 0.70) &
+            (pl.col("Vol_MA_10") < pl.col("Vol_MA_20")) &
+            (pl.col("Volume") > pl.col("Vol_MA_20") * 1.2) &
             (pl.col("Change") > 0) &
             (pl.col("ROE") > 3)
         )
     else:
+        # 상승장/횡보장 엄격 조건: 8단계 Trend Template
         df_s2 = df_merged.filter(
-            (pl.col("MA_200") > pl.col("Prev_MA_200_20")) &      # MA_200 상방
-            (pl.col("Close") >= pl.col("High_52W") * 0.85) &
-            (pl.col("Vol_MA_10") < pl.col("Vol_MA_20")) &
-            (pl.col("Volume") > pl.col("Vol_MA_20") * 1.3) &
+            (pl.col("Close") > pl.col("MA_150")) &
+            (pl.col("Close") > pl.col("MA_200")) &
+            (pl.col("MA_150") > pl.col("MA_200")) &
+            (pl.col("MA_200") > pl.col("Prev_MA_200_20")) &
+            (pl.col("MA_50") > pl.col("MA_150")) &
+            (pl.col("MA_50") > pl.col("MA_200")) &
+            (pl.col("Close") > pl.col("MA_50")) &
+            (pl.col("Close") >= pl.col("Low_52W") * 1.30) &
+            (pl.col("Close") >= pl.col("High_52W") * 0.75) &
+            (pl.col("Vol_MA_10") < pl.col("Vol_MA_20")) & # 수축
+            (pl.col("Volume") > pl.col("Vol_MA_20") * 1.3) & # 돌파
             (pl.col("Change") > 0) &
             (pl.col("ROE") > 5)
         ).with_columns(
@@ -239,130 +223,73 @@ def run_strategies():
             ).then(pl.lit(1)).otherwise(pl.lit(0)).alias("_weekly_bull")
         )
 
-    df_s2 = df_s2.with_columns(
-        (100 - pl.col("RS_Rank_Pct")).alias("Score")
-    ).sort(["_weekly_bull", "Score"] if "_weekly_bull" in df_s2.columns else ["Score"],
+    if df_s2.height > 0:
+        df_s2 = df_s2.with_columns(
+            ((100 - pl.col("RS_Rank_Pct")) + (1.0 - pl.col("Tightness").fill_null(1.0)) * 20).alias("Score")
+        )
+    else:
+        df_s2 = df_s2.with_columns(pl.lit(0.0).alias("Score"))
+
+    df_s2 = df_s2.sort(["_weekly_bull", "Score"] if "_weekly_bull" in df_s2.columns else ["Score"],
                        descending=True).head(30)
 
-    format_output(df_s2, "S2. 미너비니 VCP (주봉 피벗 우대)", [
+    # ── CAN SLIM 실적 컨센서스 및 수급 점수 결합 ──
+    try:
+        from strategy_stage_transition import fetch_detailed_investor_and_consensus
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        
+        candidates_list = df_s2.to_dicts()
+        print(f"📊 [Minervini VCP] 후보 종목 {len(candidates_list)}개 대상 실적 및 수급 분석 진행 중...")
+        
+        detailed_results = {}
+        def crawl_job(ticker):
+            return ticker, fetch_detailed_investor_and_consensus(ticker)
+            
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            futures = {executor.submit(crawl_job, c["Ticker"]): c["Ticker"] for c in candidates_list}
+            for fut in as_completed(futures):
+                t, res = fut.result()
+                detailed_results[t] = res
+                
+        # 점수 재계산 및 병합
+        for cand in candidates_list:
+            ticker = cand["Ticker"]
+            base_score = float(cand["Score"])
+            
+            if ticker in detailed_results:
+                details = detailed_results[ticker]
+                # 실적 컨센서스 성장 (+20)
+                if details.get("earnings_growth"):
+                    base_score += 20.0
+                # 3M 기관 순매수 (+15)
+                if details.get("inst_net_3m", 0) > 0:
+                    base_score += 15.0
+                # 3M 외인 순매수 (+15)
+                if details.get("frgn_net_3m", 0) > 0:
+                    base_score += 15.0
+                # 6M 외인 보유율 추세 (+10)
+                if details.get("frgn_ratio_slope", 0.0) > 0:
+                    base_score += 10.0
+                    
+            cand["Score"] = base_score
+            
+        # 재정렬 (최종 복합 스코어 기준)
+        candidates_list.sort(key=lambda x: (x["Score"], float(x.get("MarketCap", 0) or 0)), reverse=True)
+        candidates_list = candidates_list[:10]
+        # Convert back to Polars
+        df_s2 = pl.DataFrame(candidates_list)
+    except Exception as e:
+        print(f"⚠️ Minervini VCP 실적/수급 결합 중 오류 발생 (기본 기술적 스코어 유지): {e}")
+
+    df_s2 = df_s2.head(10)
+
+    format_output(df_s2, "S2. 미너비니 VCP (실적 및 수급 강화)", [
         ("Close", lambda x: f"현재가 {x:,.0f}원"), 
         ("High_52W", lambda x: f"52주-고 {x:,.0f}원"), 
         ("Volume", lambda x: f"{x:,.0f}주 폭발")
     ], "champ_minervini.json", regime)
 
-    # =============================================================
-    # S3. 댄 잔거 거래대금 폭발
-    # 개선: Volume 배수 3x → 2x, 박스폭 1.30 → 1.35 완화
-    # =============================================================
-    vol_multiplier = 2.0 if regime != "BULL" else 2.5
-    box_range = 1.35
-    
-    df_s3 = df_merged.filter(
-        (pl.col("Prev_High_50") / pl.col("Prev_Low_50") < box_range) &
-        (pl.col("Close") >= pl.col("Prev_High_50")) &
-        (pl.col("Volume") >= pl.col("Vol_MA_50") * vol_multiplier) &
-        (pl.col("Value") > 3_000_000_000)  # 50억 → 30억 완화
-    ).with_columns([
-        (pl.col("Volume") / pl.col("Vol_MA_50") * 30).alias("Score")
-    ]).sort("Score", descending=True).head(30)
-
-    format_output(df_s3, f"S3. 댄 잔거 볼륨돌파 (Vol×{vol_multiplier})", [
-        ("Close", lambda x: f"{x:,.0f}원"), 
-        ("Prev_High_50", lambda x: f"박스상단 {x:,.0f}원"), 
-        ("Volume", lambda x: f"거래량 {x:,.0f}주")
-    ], "champ_zanger.json", regime)
-
-    # =============================================================
-    # S4. 윌리엄 오닐 CAN SLIM (개선: 절대수익률 → 상대강도 기반)
-    # =============================================================
-    if regime == "BULL":
-        rs_threshold = 20  # 상위 20%
-        roe_threshold = 15
-    elif regime == "SIDEWAYS":
-        rs_threshold = 25  # 상위 25%로 완화
-        roe_threshold = 10
-    else:  # BEAR
-        rs_threshold = 30  # 상위 30%로 완화
-        roe_threshold = 8
-
-    df_s4 = df_merged.filter(
-        (pl.col("RS_Rank_Pct") <= rs_threshold) &    # 상대강도 기반 (하락장에도 작동)
-        (pl.col("Close") > pl.col("MA_50")) & 
-        (pl.col("MA_50") > pl.col("MA_200")) &
-        (pl.col("Value") > 3_000_000_000) &
-        (pl.col("ROE") > roe_threshold)
-    ).with_columns(
-        (100 - pl.col("RS_Rank_Pct")).alias("Score")
-    ).sort("Score", descending=True).head(30)  # RS 높은 순
-
-    format_output(df_s4, f"S4. 윌리엄 오닐 RS(상위 {rs_threshold}%)", [
-        ("Close", lambda x: f"{x:,.0f}원"), 
-        ("ROE", lambda x: f"ROE {x:.1f}%"), 
-        ("RS_Rank_Pct", lambda x: f"RS 상위 {x:.1f}%")
-    ], "champ_oneil.json", regime)
-
-    # =============================================================
-    # S5. 강환국 코스닥 밸류 퀀트 (개선: 하락장시 모멘텀 조건 제거)
-    # =============================================================
-    if num_stocks > 100:
-        threshold = df_merged.filter(pl.col("Value_MA_20") > 100000000).select(
-            pl.col("Value_MA_20").quantile(0.3)
-        ).item()
-    else:
-        threshold = 9999999999999
-
-    base_filter = (
-        (pl.col("Value_MA_20") > 100000000) & (pl.col("Value_MA_20") <= threshold) &
-        (pl.col("Close") > pl.col("MA_200")) &
-        (pl.col("PER") > 0.1) & (pl.col("PER") < 15) &
-        (pl.col("PBR") > 0.1) & (pl.col("PBR") < 1.2)
-    )
-
-    if regime == "BEAR":
-        # 하락장: Return_6M 조건 제거 — 순수 밸류에이션 기반
-        print("  → [S5 BEAR] 모멘텀 조건 제거, 순수 밸류에이션 스크리닝")
-        df_s5 = df_merged.filter(
-            base_filter &
-            (pl.col("Close") > pl.col("MA_200") * 0.85)  # MA_200 근접 허용
-        )
-        # PER+PBR 복합 밸류 스코어로 정렬 (낮을수록 좋음)
-        df_s5 = df_s5.with_columns(
-            (pl.col("PER") * 0.5 + pl.col("PBR") * 50).alias("Value_Score")
-        ).sort("Value_Score").head(30)
-    else:
-        df_s5 = df_merged.filter(
-            base_filter &
-            (pl.col("Return_6M") > 0)
-        ).with_columns(
-            pl.col("Return_6M").alias("Score")
-        ).sort("Score", descending=True).head(30)
-
-    format_output(df_s5, "S5. 한국형 소형 가치투자", [
-        ("Close", lambda x: f"{x:,.0f}원"), 
-        ("PER", lambda x: f"PER {x:.1f}x"), 
-        ("PBR", lambda x: f"PBR {x:.2f}x")
-    ], "champ_kquant.json", regime)
-
-    # SwingScore 추가 (챔피언 전략 공통)
-    df_merged_for_score = df_merged
-    if "RS_Rank_Pct" not in df_merged.columns:
-        if "Return_6M" in df_merged.columns and num_stocks > 0:
-            df_merged_for_score = df_merged.with_columns(
-                (pl.col("Return_6M").rank(descending=True) / num_stocks * 100).alias("RS_Rank_Pct")
-            )
-
-    # Vol_Spike_Pct 추가 (SwingScore용)
-    if "Vol_Spike_Pct" not in df_merged.columns:
-        df_merged = df_merged.with_columns(
-            (pl.col("Volume") / pl.col("Vol_MA_20") * 100).alias("Vol_Spike_Pct")
-        )
-    if "WVol_MA4" not in df_merged.columns:
-        df_merged = df_merged.with_columns(
-            pl.col("WVol_MA4") if "WVol_MA4" in df_merged.columns else
-            pl.col("Vol_MA_20").alias("WVol_MA4")
-        )
-
-    print("\n🚀 [Hybrid 5대 마스터 알고리즘 스크리닝 및 JSON 파일 업데이트 완료]")
+    print("\n🚀 [Hybrid 미너비니 VCP 실적/수급 강화 스크리닝 및 JSON 파일 업데이트 완료]")
 
 if __name__ == "__main__":
     run_strategies()

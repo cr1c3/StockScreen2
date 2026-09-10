@@ -1,0 +1,18 @@
+version: "5.0"
+metadata:
+  name: "Minervini Momentum Breakout Policy"
+  description: "Standard breakout screening criteria and risk policy for v5.0"
+
+rule_constraints:
+  min_rs_rating: 90
+  allowed_stages: [2]
+  volume_dry_up_required: true
+
+decision_weights:
+  fundamental_momentum: 0.30
+  technical_structure: 0.35
+  supply_demand_flow: 0.35
+
+risk_management:
+  max_portfolio_allocation: 0.20
+  default_stop_loss_atr_multiplier: 1.5

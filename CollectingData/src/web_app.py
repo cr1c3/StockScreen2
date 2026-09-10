@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 import json
 import polars as pl
@@ -52,19 +53,34 @@ def _get_strategy_json_date() -> date | None:
 def _is_latest_trading_day(data_date: date | None) -> bool:
     """
     data_date가 '오늘 또는 가장 최근 영업일'과 같은지 판단합니다.
-    주말에는 금요일 데이터를 최신으로 간주합니다.
+    주말/휴일 및 당일 장 마감 전 상황을 고려합니다.
     """
     if data_date is None:
         return False
-    today = date.today()
-    # 오늘이 토/일이면 금요일(today - weekday=5→-1, 0→-2)
+    
+    from datetime import timedelta
+    now = datetime.now()
+    today = now.date()
     weekday = today.weekday()  # 0=월, 5=토, 6=일
-    if weekday == 5:
-        latest_trading_day = today.replace(day=today.day - 1)
-    elif weekday == 6:
-        latest_trading_day = today.replace(day=today.day - 2)
-    else:
-        latest_trading_day = today
+    
+    # 한국 주식 시장 마감(15:30) 후 데이터 갱신 여유분으로 16시 기준 설정
+    market_closed = now.hour >= 16
+    
+    if weekday == 5:      # 토요일 -> 금요일 데이터 최신
+        latest_trading_day = today - timedelta(days=1)
+    elif weekday == 6:    # 일요일 -> 금요일 데이터 최신
+        latest_trading_day = today - timedelta(days=2)
+    elif weekday == 0:    # 월요일 -> 장 마감 전이면 금요일 데이터 최신
+        if market_closed:
+            latest_trading_day = today
+        else:
+            latest_trading_day = today - timedelta(days=3)
+    else:                 # 화~금요일 -> 장 마감 전이면 어제 데이터 최신
+        if market_closed:
+            latest_trading_day = today
+        else:
+            latest_trading_day = today - timedelta(days=1)
+            
     return data_date >= latest_trading_day
 
 
@@ -144,13 +160,15 @@ async def lifespan(app: FastAPI):
                 import strategy_sector
                 import strategy_metascore
                 import strategy_champions
-                import champ_rs_volume
+                import strategy_stage_transition
+                import strategy_theme_leaders
 
                 print("\n[Step 2] 스윙, 섹터로테이션, 마스터 알고리즘 JSON 재생성 중...")
                 strategy_swing.run_strategy()
                 strategy_sector.run_strategy()
                 strategy_champions.run_strategies()
-                champ_rs_volume.run_strategy()
+                strategy_stage_transition.run_strategy()
+                strategy_theme_leaders.run_strategy()
                 strategy_metascore.run_meta_scoring()
 
                 # Step 3. 갱신된 Parquet 메모리 리로드
@@ -197,6 +215,53 @@ app.mount("/static", StaticFiles(directory=static_dir), name="static")
 templates = Jinja2Templates(directory=tmpl_dir)
 
 
+@app.get("/api/portfolio")
+def get_toss_portfolio():
+    """ 토스증권 API로부터 보유 주식 잔고 및 자산 현황 조회 """
+    try:
+        from toss_client import TossClient
+        toss = TossClient()
+        return toss.get_holdings()
+    except Exception as e:
+        return {"error": str(e), "overview": {}, "items": []}
+
+
+@app.get("/api/live-price/{ticker}")
+def get_toss_live_price(ticker: str):
+    """ 토스증권 API로부터 실시간 가격 및 호가 정보 조회 """
+    try:
+        import requests
+        from toss_client import TossClient
+        toss = TossClient()
+        prices = toss.get_prices([ticker])
+        
+        # Fetch orderbook
+        orderbook = {}
+        if not toss.is_mock:
+            try:
+                url = f"https://openapi.tossinvest.com/api/v1/orderbook?symbols={ticker}"
+                headers = toss._get_headers(requires_account=False)
+                res = requests.get(url, headers=headers)
+                if res.status_code == 200:
+                    orderbook = res.json()
+            except Exception:
+                pass
+        else:
+            orderbook = {
+                "symbol": ticker,
+                "ask": [{"price": 73100.0, "quantity": 1200}, {"price": 73200.0, "quantity": 2500}],
+                "bid": [{"price": 72900.0, "quantity": 800}, {"price": 72800.0, "quantity": 1100}]
+            }
+            
+        return {
+            "ticker": ticker,
+            "live_price": prices.get(ticker, {}).get("currentPrice"),
+            "orderbook": orderbook
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+
 # ==================== DYNAMIC API ====================
 @app.get("/api/status")
 def get_update_status():
@@ -233,6 +298,21 @@ def get_regime_split():
                 "kosdaq": {"regime": "SIDEWAYS", "strength": 50, "signals": []}}
 
 
+@app.get("/api/global-market")
+def get_global_market():
+    """ 글로벌 시장 지수 및 VIX 리스크 정보 반환 """
+    global_path = os.path.join(DATA_DIR, "strategy_results", "global_market.json")
+    if os.path.exists(global_path):
+        with open(global_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    return {
+        "risk_level": "MODERATE",
+        "risk_desc": "글로벌 시장 데이터가 없습니다. 스크리너 실행 필요.",
+        "vix_value": 15.0,
+        "indices": {}
+    }
+
+
 @app.get("/api/today-leaders")
 def get_today_leaders():
     """ 당일 상승률 상위 종목 (거래량 포함) """
@@ -255,10 +335,10 @@ def get_today_leaders():
         )
         df_today = df_today.join(df_vol_avg, on="Ticker", how="left")
 
-        # 스팩/관리종목 제외, 거래량 최소 필터
+        # 스팩/관리종목 제외, 거래량 최소 필터 (20% 이상 상승한 종목만 필터링)
         df_today = df_today.filter(
             (pl.col("Volume") > 10000) &
-            (pl.col("Change") > 0) &
+            (pl.col("Change") >= 20.0) &
             (~pl.col("Name").is_null())
         )
 
@@ -285,54 +365,18 @@ def get_today_leaders():
 @app.get("/api/theme-leaders")
 def get_theme_leaders():
     """ 시장 주도 테마 추출 (섹터별 그루핑) """
-    sector_json = os.path.join(DATA_DIR, "strategy_results", "sector_rotation_top30.json")
-    if not os.path.exists(sector_json):
+    theme_json = os.path.join(DATA_DIR, "strategy_results", "theme_leaders.json")
+    if not os.path.exists(theme_json):
+        try:
+            from strategy_theme_leaders import run_strategy
+            run_strategy()
+        except Exception:
+            return []
+    if not os.path.exists(theme_json):
         return []
     try:
-        with open(sector_json, 'r', encoding='utf-8') as f:
-            stocks = json.load(f)
-
-        # 테마 키워드 매핑 (Sector → 테마명)
-        theme_map = {
-            "반도체": ["반도체"],
-            "로봇/자동화": ["로봇", "특수 목적용 기계", "자동화"],
-            "2차전지": ["전기장치", "배터리", "전지"],
-            "통신/네트워크": ["통신 및 방송 장비", "전기 통신"],
-            "방산/우주": ["항공", "국방", "위성"],
-            "AI/데이터": ["컴퓨터", "소프트웨어", "데이터"],
-            "에너지": ["석유", "태양광", "에너지"],
-            "비철금속": ["비철금속", "알루미늄", "동"],
-            "바이오": ["의약품", "제약", "바이오"],
-            "건설": ["건설", "인프라", "부동산"]
-        }
-
-        # 섹터별 그루핑
-        from collections import defaultdict
-        sector_groups = defaultdict(list)
-        for s in stocks:
-            sector = s.get("Sector", "기타")
-            # 테마 분류
-            theme = "기타"
-            for t_name, keywords in theme_map.items():
-                if any(kw in sector for kw in keywords):
-                    theme = t_name
-                    break
-            sector_groups[theme].append(s)
-
-        # TOP 5 테마 추출
-        theme_result = []
-        sorted_themes = sorted(sector_groups.items(), key=lambda x: sum(s.get("Score", 0) for s in x[1]), reverse=True)
-        for theme_name, theme_stocks in sorted_themes[:5]:
-            if not theme_stocks:
-                continue
-            top_stocks = sorted(theme_stocks, key=lambda x: x.get("Score", 0), reverse=True)[:3]
-            avg_score = round(sum(s.get("Score", 0) for s in top_stocks) / len(top_stocks), 1)
-            theme_result.append({
-                "theme": theme_name,
-                "avg_score": avg_score,
-                "stocks": [{"Name": s["Name"], "Ticker": s["Ticker"], "ROC_20": s.get("ROC_20_Str", ""), "Score": s.get("Score", 0)} for s in top_stocks]
-            })
-        return theme_result
+        with open(theme_json, 'r', encoding='utf-8') as f:
+            return json.load(f)
     except Exception as e:
         return {"error": str(e)}
 
@@ -387,11 +431,14 @@ def get_stock_detail(ticker: str):
     if GLOBAL_MARKET_DF is None or GLOBAL_SECTOR_DF is None:
         raise HTTPException(status_code=500, detail="Data not loaded yet. Restarting memory.")
 
-    # 1. 최근 시세
-    df_m = GLOBAL_MARKET_DF.filter(pl.col("Ticker") == ticker)
-    if df_m.height == 0:
+    # 1. 전체 시계열 유지 (히스토리 분석용) / 최신 1행은 별도 추출
+    df_history = GLOBAL_MARKET_DF.filter(pl.col("Ticker") == ticker).sort("Date", descending=True)
+    if df_history.height == 0:
         return {"error": "Stock market data not found."}
-    df_m = df_m.sort("Date", descending=True).head(1)
+    
+    # [BUG FIX] head(1)로 자른 df로 20일 히스토리를 참조하던 버그 수정
+    # 최신 시세는 별도 1행으로 추출하고, df_history는 전체 보존
+    m_row = df_history.head(1).to_dicts()[0]
 
     # 2. 섹터 정보
     df_s = GLOBAL_SECTOR_DF.filter(pl.col("Code") == ticker)
@@ -401,7 +448,6 @@ def get_stock_detail(ticker: str):
     if GLOBAL_FUNDAMENTAL_DF is not None:
         df_f = GLOBAL_FUNDAMENTAL_DF.filter(pl.col("Ticker") == ticker)
 
-    m_row = df_m.to_dicts()[0]
     s_row = df_s.to_dicts()[0] if df_s.height > 0 else {}
     f_row = df_f.to_dicts()[0] if (df_f is not None and df_f.height > 0) else {}
 
@@ -427,23 +473,24 @@ def get_stock_detail(ticker: str):
         if pd.notna(f_row.get("PER")):              metrics["PER (주가수익비율)"] = f"{f_row['PER']:.2f} x"
         if pd.notna(f_row.get("PBR")):              metrics["PBR (주가순자산비율)"] = f"{f_row['PBR']:.2f} x"
 
-    # 4. AI/Technical Summary (On-the-fly)
+    # 4. AI/Technical Summary — 전체 히스토리(df_history)로 20일 모멘텀 계산
     summary_pts = []
-    # 20일 모멘텀 (df_m은 필터링된 전체 시계열)
-    df_sorted = df_m.sort("Date", descending=True)
-    if df_sorted.height >= 20:
-        price_now = m_row['Close']
-        price_20d = df_sorted.row(19)[4] # 20번째 행의 Close
-        roc_20 = (price_now / price_20d) - 1
-        if roc_20 > 0.15: summary_pts.append("🚀 최근 20일간 강력한 수급과 함께 급등세를 보이고 있습니다.")
-        elif roc_20 > 0.05: summary_pts.append("📈 단기 상승 추세가 견고하게 유지되고 있습니다.")
-        elif roc_20 < -0.10: summary_pts.append("⚠️ 단기 낙폭이 과대해진 상태로, 기술적 반등 혹은 추세 이탈을 감시해야 합니다.")
+    if df_history.height >= 20:
+        price_now = float(m_row['Close'])
+        # descending=True 정렬 상태: row(19) = 20거래일 전
+        close_col_idx = df_history.columns.index("Close")
+        price_20d = float(df_history.row(19)[close_col_idx])
+        if price_20d > 0:
+            roc_20 = (price_now / price_20d) - 1
+            if roc_20 > 0.15:   summary_pts.append("🚀 최근 20일간 강력한 수급과 함께 급등세를 보이고 있습니다.")
+            elif roc_20 > 0.05: summary_pts.append("📈 단기 상승 추세가 견고하게 유지되고 있습니다.")
+            elif roc_20 < -0.10: summary_pts.append("⚠️ 단기 낙폭이 과대해진 상태로, 기술적 반등 혹은 추세 이탈을 감시해야 합니다.")
     
     change = m_row.get("Change", 0)
-    if change > 5: summary_pts.append(f"⚡ 금일 {change:.1f}% 이상 급등하며 시장의 관심을 받고 있습니다.")
+    if change and change > 5: summary_pts.append(f"⚡ 금일 {change:.1f}% 이상 급등하며 시장의 관심을 받고 있습니다.")
     
     roe = f_row.get("ROE", 0)
-    if pd.notna(roe) and roe > 15: summary_pts.append("💎 높은 ROE를 기록 중인 우량한 수익성 지표를 보유하고 있습니다.")
+    if roe and pd.notna(roe) and roe > 15: summary_pts.append("💎 높은 ROE를 기록 중인 우량한 수익성 지표를 보유하고 있습니다.")
     
     if not summary_pts:
         summary_pts.append(f"{stock_name} 종목은 현재 안정적인 흐름을 보이고 있으며, 새로운 추세 형성을 위한 에너지를 응축 중인 것으로 보입니다.")
@@ -459,14 +506,8 @@ def get_stock_detail(ticker: str):
 
 # ==================== HTML ROUTERS ====================
 STRATEGY_MAP = {
-    "sector":    {"file": "sector_rotation_top30.json", "title": "주도 섹터 로테이션"},
-    "swing":     {"file": "swing_top30.json",           "title": "단기 폭발 스윙"},
-    "larry":     {"file": "champ_larry.json",           "title": "래리 윌리엄스 변동성 돌파"},
     "minervini": {"file": "champ_minervini.json",       "title": "미너비니 VCP (VCP Engine)"},
-    "zanger":    {"file": "champ_zanger.json",          "title": "댄 잔거의 수급 돌파"},
-    "oneil":     {"file": "champ_oneil.json",           "title": "윌리엄 오닐 CAN SLIM"},
-    "kquant":    {"file": "champ_kquant.json",          "title": "소형주 가치투자 퀀트"},
-    "ryan":      {"file": "champ_ryan_jdl.json",        "title": "데이빗 라이언 RS 점돌파"}
+    "stage_transition": {"file": "champ_stage_transition.json", "title": "한국형 Stage1→2 전환 스캐너"}
 }
 
 @app.get("/api/strategy/{name}")
@@ -671,6 +712,218 @@ async def run_backtest_api():
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _run)
     return {"status": "done", "period": "1M, 6M, 1Y"}
+
+
+# 구형 전략명 → 신형(advanced) 전략명 매핑
+_ADVANCED_STRATEGY_ALIAS = {
+    "minervini":        "minervini_v2",
+    "dynamic_switching": "dynamic_switching",
+    "pullback":         "pullback",
+    "minervini_v2":     "minervini_v2",
+    "larry_v2":         "larry_v2",
+}
+
+@app.post("/api/run-active-fund")
+async def run_active_fund_api(strategy: str = "dynamic_switching"):
+    """
+    액티브 펀드 리밸런싱 백테스트 실행 및 결과 저장.
+    [BUG FIX] 구형 active_fund.py → active_fund_advanced.py 로 교체.
+              regimes 사전 계산 후 백테스터에 전달.
+    지원 전략: minervini_v2, pullback, larry_v2, dynamic_switching (기본값)
+    """
+    import asyncio
+    import importlib.util
+    from datetime import date as _date, timedelta
+
+    # 전략명 정규화 (구형 alias 지원)
+    resolved_strategy = _ADVANCED_STRATEGY_ALIAS.get(strategy, strategy)
+
+    # active_fund_advanced 모듈 동적 로드
+    spec = importlib.util.spec_from_file_location(
+        "active_fund_advanced",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "active_fund_advanced.py")
+    )
+    af = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(af)
+
+    global GLOBAL_MARKET_DF
+    if GLOBAL_MARKET_DF is None:
+        load_all_data()
+    if GLOBAL_MARKET_DF is None:
+        raise HTTPException(status_code=500, detail="Market data not loaded")
+
+    # advanced 엔진 전처리 (ATR·Tightness 포함)
+    df_prepped = af._prepare_advanced_market_data(GLOBAL_MARKET_DF)
+
+    end_date = _date.today()
+    start_date = end_date - timedelta(days=365)
+
+    def _run_fund():
+        # [BUG FIX] regimes 사전 계산 후 백테스터에 전달 (미전달 시 TypeError)
+        regimes = af.compute_daily_regimes(df_prepped)
+
+        backtester = af.ActiveFundBacktester(
+            df_prepped=df_prepped,
+            strategy_name=resolved_strategy,
+            regimes=regimes,
+            initial_capital=100_000_000,
+        )
+        trades_df, equity_df = backtester.run(start_date=str(start_date), end_date=str(end_date))
+        
+        # Fetch and normalize KOSPI index as benchmark
+        kospi_benchmark = []
+        try:
+            import FinanceDataReader as fdr
+            df_kospi = fdr.DataReader("^KS11", str(start_date), str(end_date))
+            if not df_kospi.empty:
+                kospi_map = {idx.strftime("%Y-%m-%d"): float(row["Close"]) for idx, row in df_kospi.iterrows()}
+                sorted_dates = sorted(kospi_map.keys())
+                first_close = None
+                if sorted_dates:
+                    first_date = str(start_date)
+                    for d in sorted_dates:
+                        if d >= first_date:
+                            first_close = kospi_map[d]
+                            break
+                    if first_close is None:
+                        first_close = kospi_map[sorted_dates[0]]
+                
+                if first_close and first_close > 0:
+                    last_close = first_close
+                    for row in equity_df.to_dict(orient="records"):
+                        row_date = row["Date"]
+                        if not isinstance(row_date, str):
+                            row_date = str(row_date)[:10]
+                        if row_date in kospi_map:
+                            current_close = kospi_map[row_date]
+                            last_close = current_close
+                        else:
+                            current_close = last_close
+                        
+                        normalized_val = 100_000_000.0 * (current_close / first_close)
+                        kospi_benchmark.append({
+                            "Date": row_date,
+                            "Equity": float(normalized_val)
+                        })
+        except Exception as e:
+            print(f"⚠️ Error fetching KOSPI benchmark: {e}")
+        
+        summary = {}
+        trades = []
+        equity_curve = []
+        
+        if not trades_df.empty:
+            total_trades = len(trades_df)
+            winning_trades = len(trades_df[trades_df["Return(%)"] > 0])
+            win_rate = (winning_trades / total_trades) * 100
+            
+            final_equity = equity_df.iloc[-1]["Equity"]
+            total_return = ((final_equity - 100_000_000) / 100_000_000) * 100
+            
+            equity_df["Peak"] = equity_df["Equity"].cummax()
+            equity_df["Drawdown"] = (equity_df["Equity"] - equity_df["Peak"]) / equity_df["Peak"] * 100
+            mdd = equity_df["Drawdown"].min()
+            
+            summary = {
+                "strategy": strategy,
+                "start_date": str(start_date),
+                "end_date": str(end_date),
+                "initial_capital": 100_000_000.0,
+                "final_equity": float(final_equity),
+                "total_return": float(total_return),
+                "mdd": float(mdd),
+                "total_trades": int(total_trades),
+                "win_rate": float(win_rate),
+                "avg_hold_days": float(trades_df['HoldDays'].mean())
+            }
+            
+            trades = []
+            for row in trades_df.to_dict(orient="records"):
+                row_date = row["Date"]
+                if not isinstance(row_date, str):
+                    row_date = str(row_date)[:10]
+                trades.append({
+                    "Date": row_date,
+                    "Ticker": str(row["Ticker"]),
+                    "Name": str(row.get("Name", "")),
+                    "Entry": float(row["Entry"]),
+                    "Exit": float(row["Exit"]),
+                    "HoldDays": int(row["HoldDays"]),
+                    "Return": float(row.get("Return(%)") or row.get("Return") or 0.0),
+                    "Reason": str(row.get("Reason", ""))
+                })
+                
+            equity_curve = []
+            for row in equity_df.to_dict(orient="records"):
+                row_date = row["Date"]
+                if not isinstance(row_date, str):
+                    row_date = str(row_date)[:10]
+                equity_curve.append({
+                    "Date": row_date,
+                    "Equity": float(row["Equity"])
+                })
+                
+            save_dir = os.path.join(DATA_DIR, "active_fund_results")
+            os.makedirs(save_dir, exist_ok=True)
+            res_path = os.path.join(save_dir, f"active_fund_result_{strategy}.json")
+            with open(res_path, 'w', encoding='utf-8') as f:
+                json.dump({
+                    "summary": summary,
+                    "equity_curve": equity_curve,
+                    "kospi_benchmark": kospi_benchmark,
+                    "trades": trades
+                }, f, ensure_ascii=False, indent=2)
+        else:
+            summary = {
+                "strategy": strategy,
+                "start_date": str(start_date),
+                "end_date": str(end_date),
+                "initial_capital": 100_000_000.0,
+                "final_equity": 100_000_000.0,
+                "total_return": 0.0,
+                "mdd": 0.0,
+                "total_trades": 0,
+                "win_rate": 0.0,
+                "avg_hold_days": 0.0
+            }
+            trades = []
+            equity_curve = []
+            for row in equity_df.to_dict(orient="records"):
+                row_date = row["Date"]
+                if not isinstance(row_date, str):
+                    row_date = str(row_date)[:10]
+                equity_curve.append({
+                    "Date": row_date,
+                    "Equity": float(row["Equity"])
+                })
+            save_dir = os.path.join(DATA_DIR, "active_fund_results")
+            os.makedirs(save_dir, exist_ok=True)
+            res_path = os.path.join(save_dir, f"active_fund_result_{strategy}.json")
+            with open(res_path, 'w', encoding='utf-8') as f:
+                json.dump({
+                    "summary": summary,
+                    "equity_curve": equity_curve,
+                    "kospi_benchmark": kospi_benchmark,
+                    "trades": trades
+                }, f, ensure_ascii=False, indent=2)
+                
+    loop = asyncio.get_event_loop()
+    await loop.run_in_executor(None, _run_fund)
+    return {"status": "success", "strategy": strategy}
+
+
+@app.get("/api/active-fund-results/{strategy}")
+def get_active_fund_results(strategy: str):
+    """ 액티브 펀드 백테스트 결과 반환 """
+    res_path = os.path.join(DATA_DIR, "active_fund_results", f"active_fund_result_{strategy}.json")
+    if not os.path.exists(res_path):
+        raise HTTPException(status_code=404, detail="Active fund results not found. Run simulation first.")
+        
+    try:
+        with open(res_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error reading results: {str(e)}")
 
 
 if __name__ == "__main__":
