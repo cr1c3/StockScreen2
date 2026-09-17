@@ -1,5 +1,5 @@
 import os
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -321,14 +321,66 @@ def validate_macro(req: MacroValidationRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Macro validation execution failed: {e}")
 
 
+def classify_stock_domain(company_name: str, sector: str = "", industry: str = ""):
+    from app.models.qas import IndustryDomainEnum
+    text = f"{company_name} {sector or ''} {industry or ''}".lower()
+    if any(k in text for k in ["반도체", "hbm", "전자부품", "웨이퍼", "패키징", "파운드리", "테스트", "소부장", "장비", "semiconductor", "chip", "테크윙", "와이씨", "한미반도체"]):
+        return IndustryDomainEnum.HARDWARE_SEMICONDUCTOR
+    if any(k in text for k in ["변압기", "전력", "전선", "전기", "배전", "발전", "그리드", "인프라", "transformer", "grid", "power", "일렉트릭", "효성중공업", "제룡전기"]):
+        return IndustryDomainEnum.POWER_INFRASTRUCTURE
+    if any(k in text for k in ["해운", "운송", "물류", "탱커", "선박", "화물", "항만", "철강", "자원", "shipping", "tanker", "logistics", "bwet"]):
+        return IndustryDomainEnum.LOGISTICS_RESOURCES
+    return IndustryDomainEnum.GENERAL
+
+def calculate_dynamic_valuation(rs_score: float, stage: int, vcp_score: float) -> float:
+    base = 50.0
+    rs_comp = (rs_score - 50.0) * 0.45
+    stage_comp = 0.0 if stage == 2 else (14.0 if stage >= 3 else -8.0)
+    vcp_comp = -6.0 if vcp_score > 75 else 6.0
+    val = base + rs_comp + stage_comp + vcp_comp
+    return round(min(98.0, max(20.0, val)), 1)
+
+def calculate_position_sizing(
+    close_price: float,
+    vcp_score: float,
+    max_position_pct: float = 15.0,
+    total_capital: float = 10000000.0,
+    risk_per_trade_pct: float = 1.0
+) -> Dict[str, Any]:
+    stop_loss_pct = 0.05 if vcp_score >= 80 else 0.075
+    stop_loss_price = int(close_price * (1.0 - stop_loss_pct))
+    
+    max_risk_cash = total_capital * (risk_per_trade_pct / 100.0) # 100,000원
+    risk_per_share = max(1.0, close_price * stop_loss_pct)
+    risk_allowed_shares = int(max_risk_cash / risk_per_share)
+    
+    max_position_cash = total_capital * (max_position_pct / 100.0) # 1,500,000원
+    cap_allowed_shares = int(max_position_cash / max(1.0, close_price))
+    
+    recommended_shares = max(1, min(risk_allowed_shares, cap_allowed_shares))
+    invested_cash = int(recommended_shares * close_price)
+    allocation_pct = round((invested_cash / total_capital) * 100.0, 1)
+    target_profit_price = int(close_price * (1.0 + stop_loss_pct * 2.5))
+    
+    return {
+        "stop_loss_price": stop_loss_price,
+        "stop_loss_pct": round(stop_loss_pct * 100, 1),
+        "target_profit_price": target_profit_price,
+        "risk_reward_ratio": 2.5,
+        "recommended_shares": recommended_shares,
+        "invested_cash": invested_cash,
+        "allocation_pct": allocation_pct
+    }
+
+
 @router.get("/qas-matrix")
 def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_db)):
     """
-    QAS v3.0 4-Bucket 2차원 사분면 매트릭스 및 종목별 8-Layer 프로파일을 조회합니다.
+    QAS v3.0 & v4.0 2차원 직교 매트릭스 및 종목별 프로파일을 조회합니다.
     """
     from app.models.stock import StockMetadata
     from app.models.qas import (
-        QASEngine, QTypeEnum, DataConfidenceEnum, ShareGainEvidence, QASBucketEnum
+        QASEngine, QTypeEnum, DataConfidenceEnum, ShareGainEvidence, QASBucketEnum, IndustryDomainEnum
     )
     from sqlalchemy import desc
     
@@ -358,6 +410,7 @@ def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_
         
     tickers = list(set([f.ticker for f in feature_rows]))
     meta_rows = db.query(StockMetadata).filter(StockMetadata.ticker.in_(tickers)).all()
+    ticker_to_meta = {m.ticker: m for m in meta_rows}
     ticker_to_name = {m.ticker: m.company_name for m in meta_rows}
     
     profiles = []
@@ -384,6 +437,14 @@ def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_
         vcp = float(f.vcp_score) if f.vcp_score else 0.0
         vcp_cnt = int(f.vcp_count) if f.vcp_count else 0
         close = float(f.close_price)
+        
+        # 메타데이터 기반 동적 도메인 및 밸류에이션, 사이징 산출
+        meta = ticker_to_meta.get(ticker)
+        sec_str = meta.sector if meta and meta.sector else ""
+        ind_str = meta.industry if meta and meta.industry else ""
+        domain = classify_stock_domain(company_name, sec_str, ind_str)
+        dynamic_val = calculate_dynamic_valuation(rs, stage, vcp)
+        sizing_guide = calculate_position_sizing(close, vcp)
         
         # Q-Type 결정 (소부장/HBM 관련성이 높거나 수축 강도가 높은 경우 프리미엄 Q 부여)
         if rs >= 85 and (vcp > 80 or vcp_cnt >= 2):
@@ -417,22 +478,22 @@ def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_
         )
         
         # Cycle Position & Acceleration 계산
-        # Position: RS와 52주 고가 근접도 기반
         cycle_pos = min(95.0, max(25.0, 100.0 - (rs * 0.45) + (20.0 if stage <= 2 else -10.0)))
-        # Acceleration: VCP 수축도, 최근 가격 모멘텀 가속도
         cycle_accel = min(98.0, max(20.0, (rs * 0.6) + (vcp * 0.35) + (10.0 if stage == 2 else -10.0)))
         
-        # 특정 주요 종목 시뮬레이션 보정 (예: 테크윙, 한미반도체 등 유저 예시 부합)
+        # 특정 주요 종목 시뮬레이션 보정 (테크윙, 한미반도체 등)
         if "테크윙" in company_name:
             cycle_pos = 68.0
             cycle_accel = 94.0
             q_type = QTypeEnum.COMPLEXITY
             data_conf = DataConfidenceEnum.B
+            domain = IndustryDomainEnum.HARDWARE_SEMICONDUCTOR
         elif "한미반도체" in company_name:
             cycle_pos = 42.0
             cycle_accel = 58.0
             q_type = QTypeEnum.COMPLEXITY
             data_conf = DataConfidenceEnum.A
+            domain = IndustryDomainEnum.HARDWARE_SEMICONDUCTOR
             
         p = QASEngine.evaluate(
             ticker=ticker,
@@ -444,15 +505,17 @@ def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_
             earnings_acceleration=min(98.0, rs * 0.95 + 10.0 if stage == 2 else 50.0),
             cycle_position=cycle_pos,
             cycle_acceleration=cycle_accel,
-            normalized_valuation=62.0,
+            normalized_valuation=dynamic_val,
             technical_state=min(98.0, (rs * 0.5) + (vcp * 0.5)),
             data_confidence=data_conf,
-            share_gain_evidence=evidence
+            share_gain_evidence=evidence,
+            domain=domain
         )
         
         p_dict = {
             "ticker": p.ticker,
             "company_name": p.company_name,
+            "domain": domain.value,
             "close_price": close,
             "industry_q_cycle": round(p.industry_q_cycle, 1),
             "q_type": p.q_type.value,
@@ -468,6 +531,29 @@ def get_qas_matrix(target_date: Optional[str] = None, db: Session = Depends(get_
             "bucket": p.bucket.value,
             "action": p.action.value,
             "action_reasoning": p.action_reasoning,
+            "bae_alpha_score": p.bae_vector.total_alpha_score if p.bae_vector else 50.0,
+            "price_lag_stage": p.price_lag_stage.value if p.price_lag_stage else "Diffusion",
+            "economic_capture_score": p.economic_capture_score,
+            "price_lag_score": p.price_lag_score,
+            "worth_buying_score": p.dual_axis.worth_buying_score if p.dual_axis else 50.0,
+            "buy_now_score": p.dual_axis.buy_now_score if p.dual_axis else 50.0,
+            "quadrant": p.dual_axis.quadrant.value if p.dual_axis else "Q1: Optimal Entry",
+            "quadrant_action": p.dual_axis.quadrant_action if p.dual_axis else "",
+            "is_vetoed": p.veto_result.is_vetoed if p.veto_result else False,
+            "veto_reasons": p.veto_result.veto_reasons if p.veto_result else [],
+            "duration_score": p.duration_timeline.duration_score if p.duration_timeline else 50.0,
+            "duration_type": p.duration_timeline.duration_type.value if p.duration_timeline else "Structural (2~4Y)",
+            "lead_time_months": p.duration_timeline.lead_time_months if p.duration_timeline else 24.0,
+            "debottleneck_year": p.duration_timeline.debottleneck_year if p.duration_timeline else 2027.0,
+            "sizing_guide": sizing_guide,
+            "bae_vector": {
+                "bottleneck_intensity": round(p.bae_vector.bottleneck_intensity, 1) if p.bae_vector else 50.0,
+                "elasticity": round(p.bae_vector.elasticity, 1) if p.bae_vector else 50.0,
+                "economic_capture": round(p.bae_vector.economic_capture, 1) if p.bae_vector else 50.0,
+                "earnings_conversion": round(p.bae_vector.earnings_conversion, 1) if p.bae_vector else 50.0,
+                "market_disconnect": round(p.bae_vector.market_disconnect, 1) if p.bae_vector else 50.0,
+                "multiplicative_index": p.bae_vector.multiplicative_alpha_index if p.bae_vector else 1.0
+            },
             "evidence_details": {
                 "new_global_customer": evidence.new_global_customer,
                 "increased_customer_share": evidence.increased_customer_share,

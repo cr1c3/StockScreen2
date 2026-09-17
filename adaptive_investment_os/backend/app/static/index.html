@@ -233,6 +233,68 @@
         
         .evidence-chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 9999px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-secondary); margin: 0.2rem; }
         .evidence-chip.active { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.5); color: #34d399; font-weight: 600; }
+
+        /* BAE v4.0 Universal Alpha & Causal Path Styling */
+        .bae-scenario-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; padding: 0.75rem 1rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; }
+        .bae-preset-btn { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 0.4rem 0.85rem; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.4rem; }
+        .bae-preset-btn:hover { background: rgba(59, 130, 246, 0.3); color: #fff; transform: translateY(-1px); border-color: #60a5fa; }
+        .bae-preset-btn.tanker { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+        .bae-preset-btn.tanker:hover { background: rgba(245, 158, 11, 0.3); border-color: #fbbf24; }
+        .bae-preset-btn.power { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+        .bae-preset-btn.power:hover { background: rgba(16, 185, 129, 0.3); border-color: #34d399; }
+
+        .bae-5axis-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-top: 1rem; }
+        @media (max-width: 1024px) { .bae-5axis-container { grid-template-columns: repeat(2, 1fr); } }
+        .bae-axis-card { background: rgba(17, 24, 39, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; position: relative; overflow: hidden; }
+        .bae-axis-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+        .bae-axis-card.accent-green::before { background: linear-gradient(90deg, #10b981, #059669); }
+        .bae-axis-card.accent-amber::before { background: linear-gradient(90deg, #f59e0b, #d97706); }
+        .bae-axis-card.accent-cyan::before { background: linear-gradient(90deg, #06b6d4, #0284c7); }
+        .bae-axis-card.accent-purple::before { background: linear-gradient(90deg, #8b5cf6, #ec4899); }
+        
+        .bae-axis-title { font-size: 0.75rem; color: #9ca3af; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        .bae-axis-val { font-size: 1.5rem; font-weight: 800; color: #fff; }
+        .bae-axis-sub { font-size: 0.7rem; color: #6b7280; }
+
+        /* Price Lag Stages */
+        .stage-badge-discovery { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+        .stage-badge-diffusion { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+        .stage-badge-pricedin { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+
+        /* Causal Path Flow */
+        .causal-path-flow { display: flex; align-items: center; gap: 0.5rem; overflow-x: auto; padding: 1rem 0.5rem; }
+        .causal-node { background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; min-width: 140px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .causal-node-type { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.2rem; }
+        .causal-node-name { font-size: 0.82rem; font-weight: 700; color: #fff; line-height: 1.25; }
+        .causal-node-desc { font-size: 0.7rem; color: #94a3b8; margin-top: 0.25rem; white-space: normal; }
+        .causal-arrow { color: #64748b; font-size: 1.2rem; font-weight: bold; flex-shrink: 0; }
+        .causal-node.event .causal-node-type { color: #f43f5e; }
+        .causal-node.industry .causal-node-type { color: #a855f7; }
+        .causal-node.constraint .causal-node-type { color: #f97316; }
+        .causal-node.bottleneck .causal-node-type { color: #eab308; }
+        .causal-node.variable .causal-node-type { color: #06b6d4; }
+        .causal-node.company .causal-node-type { color: #10b981; }
+        .causal-node.company { border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+
+        /* 2D Investment Quadrants */
+        .quadrant-q1 { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; font-weight: 700; }
+        .quadrant-q2 { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; font-weight: 700; }
+        .quadrant-q3 { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-weight: 700; }
+        .quadrant-q4 { background: rgba(107, 114, 128, 0.2); color: #9ca3af; border: 1px solid #6b7280; font-weight: 700; }
+
+        /* Veto Badges */
+        .badge-veto { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid #ef4444; font-weight: 800; animation: pulse-red 2s infinite; }
+        .badge-pass { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* 2D Dual Axis & Timeline Banner */
+        .bae-dual-axis-container { display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; margin-top: 0.85rem; padding: 0.85rem; background: rgba(15, 23, 42, 0.6); border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); }
+        @media (max-width: 1024px) { .bae-dual-axis-container { grid-template-columns: 1fr; } }
+        .bae-gauge-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.35rem; }
     </style>
 </head>
 <body>
@@ -244,7 +306,7 @@
         </div>
         <div class="nav-links">
             <button class="tab-btn active" onclick="switchTab('dashboard')">대시보드 (Home)</button>
-            <button class="tab-btn" onclick="switchTab('qas')">🎯 QAS v3.0 4-Bucket</button>
+            <button class="tab-btn" onclick="switchTab('qas')">🎯 QAS v4.0 / BAE 병목알파</button>
             <button class="tab-btn" onclick="switchTab('health')">시장 건전성</button>
             <button class="tab-btn" onclick="switchTab('narrative')">내러티브 엔진</button>
             <button class="tab-btn" onclick="switchTab('screen')">실시간 스크리너</button>
@@ -625,7 +687,7 @@
             </div>
         </div>
 
-        <!-- QAS v3.0 Panel Workspace -->
+        <!-- QAS v4.0 / BAE Panel Workspace -->
         <div id="qas-panel" class="workspace-panel" style="display:none;">
             <div class="top-controls">
                 <div class="form-group">
@@ -633,6 +695,160 @@
                     <input type="date" id="qas-date" class="form-control">
                 </div>
                 <button class="btn btn-primary" onclick="loadQASMatrix()">⚡ 4-Bucket & 8-Layer 매트릭스 실행</button>
+            </div>
+
+            <!-- BAE v4.0 Bottleneck Alpha Engine Presets Toolbar -->
+            <div class="bae-scenario-bar">
+                <span style="font-size:0.85rem; font-weight:700; color:#fff; display:flex; align-items:center; gap:0.4rem;">
+                    🎯 BAE 실사례 시뮬레이션:
+                </span>
+                <button class="bae-preset-btn" onclick="runBAEScenario('hbm_cube_prober')">
+                    💎 HBM4 큐브프로버 (테크윙)
+                </button>
+                <button class="bae-preset-btn power" onclick="runBAEScenario('power_transformer')">
+                    ⚡ AI 전력망 초고압변압기 (HD현대일렉트릭)
+                </button>
+                <button class="bae-preset-btn tanker" onclick="runBAEScenario('tanker_ton_mile')">
+                    🚢 지정학 톤마일 급증 (BWET)
+                </button>
+                <span id="active-scenario-indicator" style="font-size:0.75rem; color:#9ca3af; margin-left:auto;"></span>
+            </div>
+
+            <!-- QAS v4.0 / BAE 5-Axis Universal Alpha Vector Row -->
+            <div class="glass-card" style="margin-top: 1rem; border: 1px solid rgba(59, 130, 246, 0.3);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem;">
+                        <span style="font-size:1.1rem; font-weight:800; color:#fff;">⚡ BAE 5-Axis Universal Alpha Vector</span>
+                        <span id="bae-target-ticker" class="badge" style="background:rgba(59,130,246,0.2); color:#60a5fa; font-weight:700;">테크윙 (089030)</span>
+                        <span id="bae-price-lag-badge" class="badge stage-badge-discovery" style="font-weight:700;">🟢 Discovery (발견 단계)</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:1rem;">
+                        <div style="text-align:right;">
+                            <span style="font-size:0.75rem; color:var(--text-secondary);">BAE Total Alpha:</span>
+                            <span id="bae-total-alpha-score" style="font-size:1.3rem; font-weight:900; color:#34d399; margin-left:0.3rem;">88.5</span>
+                            <span style="font-size:0.75rem; color:#9ca3af;">/100 pt</span>
+                        </div>
+                        <div style="text-align:right; border-left:1px solid rgba(255,255,255,0.1); padding-left:1rem;">
+                            <span style="font-size:0.75rem; color:var(--text-secondary);">Alpha Multiplier:</span>
+                            <span id="bae-mult-index" style="font-size:1.3rem; font-weight:900; color:#60a5fa; margin-left:0.3rem;">2.45x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Knockout Veto Alert Banner -->
+                <div id="bae-veto-banner" style="display:none; margin-top:0.75rem; padding:0.75rem 1rem; border-radius:8px; background:rgba(239, 68, 68, 0.15); border:1px solid #ef4444; color:#fca5a5; font-size:0.85rem; font-weight:700;">
+                    <div style="display:flex; align-items:flex-start; gap:0.6rem;">
+                        <span style="font-size:1.2rem;">🚨</span>
+                        <div>
+                            <span id="bae-veto-banner-title" style="color:#ef4444; font-weight:800;">[넉아웃 킬 스위치 발동] 단일 축 결함으로 인한 비토 판정</span>
+                            <div id="bae-veto-banner-desc" style="font-size:0.75rem; color:#fca5a5; font-weight:500; margin-top:0.25rem; line-height:1.4;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2D Orthogonal Separation & Bottleneck Timeline Bar -->
+                <div class="bae-dual-axis-container">
+                    <!-- Left: 2D Orthogonal Quadrant & Separation Gauges -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:0.8rem; font-weight:700; color:#9ca3af;">⚖️ 2D 직교 분리: 살 가치 (Moat) vs 지금 살 타이밍 (Timing)</span>
+                            <span id="bae-quadrant-badge" class="badge quadrant-q1">💎 Q1: Optimal Entry</span>
+                        </div>
+                        <div class="bae-gauge-row">
+                            <div style="flex:1;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:#93c5fd;">
+                                    <span>살 가치 (Worth Buying):</span>
+                                    <span id="bae-worth-buying-score" style="font-weight:800;">88.5 pt</span>
+                                </div>
+                                <div class="layer-bar-track" style="margin-top:0.2rem; height:5px;"><div id="bar-worth-buying" class="layer-bar-fill" style="width:88.5%; background:#3b82f6;"></div></div>
+                            </div>
+                            <div style="flex:1;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:#6ee7b7;">
+                                    <span>지금 살 타이밍 (Buy Now):</span>
+                                    <span id="bae-buy-now-score" style="font-weight:800;">82.0 pt</span>
+                                </div>
+                                <div class="layer-bar-track" style="margin-top:0.2rem; height:5px;"><div id="bar-buy-now" class="layer-bar-fill" style="width:82%; background:#10b981;"></div></div>
+                            </div>
+                        </div>
+                        <div id="bae-quadrant-action" style="font-size:0.75rem; color:#d1d5db; margin-top:0.4rem; line-height:1.3;">
+                            적극 매수 (Strong Buy): 구조적 해자와 가격 괴리/기술적 진입점이 동시 일치하는 최적 구간
+                        </div>
+                    </div>
+
+                    <!-- Right: Bottleneck Lifetime & Debottlenecking Timeline -->
+                    <div style="border-left:1px solid rgba(255,255,255,0.08); padding-left:1rem;">
+                        <div style="font-size:0.8rem; font-weight:700; color:#9ca3af; display:flex; justify-content:space-between;">
+                            <span>⏳ 병목 수명주기 & 해소 시점</span>
+                            <span id="bae-duration-type" class="badge" style="background:rgba(168,85,247,0.2); color:#c084fc; font-size:0.7rem;">Structural (2~4Y)</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:0.4rem;">
+                            <span style="font-size:0.75rem; color:var(--text-secondary);">설비 리드타임:</span>
+                            <span style="font-size:0.85rem; font-weight:700; color:#facc15;"><span id="bae-lead-time">24</span>개월</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:0.2rem;">
+                            <span style="font-size:0.75rem; color:var(--text-secondary);">예상 해소(Debottleneck):</span>
+                            <span style="font-size:0.85rem; font-weight:700; color:#38bdf8;"><span id="bae-debottleneck-year">2027.0</span>년 경</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:0.2rem;">
+                            <span style="font-size:0.75rem; color:var(--text-secondary);">지속성 알파 지수:</span>
+                            <span style="font-size:0.85rem; font-weight:800; color:#34d399;"><span id="bae-duration-score">80.0</span> pt</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bae-5axis-container">
+                    <div class="bae-axis-card accent-green">
+                        <div class="bae-axis-title">
+                            <span>① Bottleneck Intensity</span>
+                            <span>🔥</span>
+                        </div>
+                        <div id="bae-axis-intensity" class="bae-axis-val">96.0</div>
+                        <div class="bae-axis-sub">공정 병목 심화도 / 적층 복잡도</div>
+                    </div>
+                    <div class="bae-axis-card accent-cyan">
+                        <div class="bae-axis-title">
+                            <span>② Elasticity</span>
+                            <span>📈</span>
+                        </div>
+                        <div id="bae-axis-elasticity" class="bae-axis-val">85.0</div>
+                        <div class="bae-axis-sub">물리적 변화의 경제적 증폭률</div>
+                    </div>
+                    <div class="bae-axis-card accent-amber">
+                        <div class="bae-axis-title">
+                            <span>③ Economic Capture</span>
+                            <span>💎</span>
+                        </div>
+                        <div id="bae-axis-capture" class="bae-axis-val">92.0</div>
+                        <div class="bae-axis-sub">Q × ASP × Share 초과이익 독점력</div>
+                    </div>
+                    <div class="bae-axis-card accent-purple">
+                        <div class="bae-axis-title">
+                            <span>④ Earnings Conversion</span>
+                            <span>⚡</span>
+                        </div>
+                        <div id="bae-axis-conversion" class="bae-axis-val">88.0</div>
+                        <div class="bae-axis-sub">수주잔고의 실질 EPS 전환/OPM</div>
+                    </div>
+                    <div class="bae-axis-card">
+                        <div class="bae-axis-title">
+                            <span>⑤ Market Disconnect</span>
+                            <span>⏳</span>
+                        </div>
+                        <div id="bae-axis-disconnect" class="bae-axis-val">78.0</div>
+                        <div class="bae-axis-sub">Price Lag / 시장 컨센서스 미반영도</div>
+                    </div>
+                </div>
+
+                <!-- Causal Value Path Visualizer -->
+                <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgba(255,255,255,0.06);">
+                    <div style="font-size:0.8rem; font-weight:700; color:#9ca3af; margin-bottom:0.4rem; display:flex; justify-content:space-between;">
+                        <span>🔗 경제적 인과 체인 (Constraint-Driven Causal Path): Event ➔ Constraint ➔ Bottleneck ➔ Variable ➔ Stock</span>
+                        <span id="causal-chain-status" style="color:#60a5fa; font-size:0.75rem;">AIOS Knowledge Graph 실시간 연동</span>
+                    </div>
+                    <div id="causal-path-container" class="causal-path-flow">
+                        <!-- Dynamic Nodes Injected Here -->
+                    </div>
+                </div>
             </div>
 
             <!-- QAS Summary Metric Row -->
@@ -664,8 +880,13 @@
                 <!-- Left: 4-Bucket Scatter Chart -->
                 <div class="qas-chart-wrapper">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem;">
-                        <h3 style="font-size:1.05rem; font-weight:700; color:#fff;">📊 Cycle Position vs Cycle Acceleration 사분면 매트릭스</h3>
-                        <div style="font-size:0.75rem; color:var(--text-secondary);">*차트 내 점을 클릭하면 우측에 8-Layer 상세가 로드됩니다.</div>
+                        <div style="display:flex; align-items:center; gap:0.5rem;">
+                            <h3 id="qas-chart-title" style="font-size:1.05rem; font-weight:700; color:#fff;">📊 2D 직교 매트릭스: 살 가치(Moat) vs 살 타이밍(Timing)</h3>
+                        </div>
+                        <div style="display:flex; gap:0.4rem;">
+                            <button id="btn-chart-mode-2d" class="btn btn-sm" onclick="switchQASChartMode('2D')" style="background:#10b981; color:#fff; font-weight:700; font-size:0.75rem;">⚖️ 2D 직교 뷰</button>
+                            <button id="btn-chart-mode-cycle" class="btn btn-sm" onclick="switchQASChartMode('CYCLE')" style="background:rgba(255,255,255,0.1); color:#9ca3af; font-size:0.75rem;">🌀 사이클 뷰</button>
+                        </div>
                     </div>
                     <div style="height: 440px; position: relative;">
                         <canvas id="qasScatterChart"></canvas>
@@ -683,7 +904,10 @@
                             <div id="detail-close-price" style="font-size:1.1rem; font-weight:700; color:var(--text-primary);">- 원</div>
                         </div>
                         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.3rem;">
-                            <span id="detail-bucket-badge" class="badge badge-emerging" style="font-size:0.8rem; padding:0.25rem 0.6rem; border-radius:6px;">Bucket</span>
+                            <div style="display:flex; gap:0.3rem;">
+                                <span id="detail-lag-badge" class="badge stage-badge-discovery" style="font-size:0.75rem; padding:0.2rem 0.5rem; border-radius:6px;">Discovery</span>
+                                <span id="detail-bucket-badge" class="badge badge-emerging" style="font-size:0.75rem; padding:0.2rem 0.5rem; border-radius:6px;">Bucket</span>
+                            </div>
                             <span id="detail-action-badge" class="badge action-buyable" style="font-size:0.8rem; padding:0.25rem 0.6rem; border-radius:6px;">ACTION</span>
                         </div>
                     </div>
@@ -694,8 +918,36 @@
                         <div id="detail-reasoning" style="color:var(--text-primary);">차트의 점 또는 하단 목록에서 종목을 선택하세요.</div>
                     </div>
 
+                    <!-- Real Execution & Position Sizing Guide -->
+                    <div style="margin-top: 0.75rem; padding: 0.75rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+                            <span style="font-size:0.8rem; font-weight:800; color:#34d399; display:flex; align-items:center; gap:0.3rem;">
+                                🎯 실전 포지션 사이징 가이드 (Minervini Sizing)
+                            </span>
+                            <span id="guide-allocation-badge" class="badge" style="background:#10b981; color:#fff; font-weight:700; font-size:0.7rem;">권장 비중 15%</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.4rem; font-size:0.75rem;">
+                            <div>
+                                <span style="color:var(--text-secondary);">기술적 손절선 (Stop):</span>
+                                <div id="guide-stop-price" style="font-size:0.85rem; font-weight:800; color:#f87171;">- 원 (-7.5%)</div>
+                            </div>
+                            <div>
+                                <span style="color:var(--text-secondary);">1차 목표가 (Target):</span>
+                                <div id="guide-target-price" style="font-size:0.85rem; font-weight:800; color:#38bdf8;">- 원 (R:R 1:2.5)</div>
+                            </div>
+                            <div>
+                                <span style="color:var(--text-secondary);">1차 권장 진입 수량:</span>
+                                <div id="guide-shares" style="font-size:0.85rem; font-weight:800; color:#facc15;">- 주</div>
+                            </div>
+                            <div>
+                                <span style="color:var(--text-secondary);">투입 원금 (1천만원 기준):</span>
+                                <div id="guide-invested" style="font-size:0.85rem; font-weight:800; color:#fff;">- 원</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 8-Layer Bars -->
-                    <div class="layer-bar-group">
+                    <div class="layer-bar-group" style="margin-top:0.75rem;">
                         <!-- Layer 1 -->
                         <div class="layer-bar-item">
                             <div class="layer-bar-header">
@@ -715,7 +967,7 @@
                         <!-- Layer 3 -->
                         <div class="layer-bar-item">
                             <div class="layer-bar-header">
-                                <span>③ Structural Alpha (<span id="val-data-conf" class="badge-conf-b" style="padding:1px 5px; border-radius:4px;">Conf B</span>)</span>
+                                <span>③ Structural Alpha (해자)</span>
                                 <span id="val-layer-3">0</span>
                             </div>
                             <div class="layer-bar-track"><div id="bar-layer-3" class="layer-bar-fill" style="width:0%; background:#8b5cf6;"></div></div>
@@ -723,7 +975,7 @@
                         <!-- Layer 4 -->
                         <div class="layer-bar-item">
                             <div class="layer-bar-header">
-                                <span>④ Earnings Acceleration</span>
+                                <span>④ Earnings Accel (실적전환)</span>
                                 <span id="val-layer-4">0</span>
                             </div>
                             <div class="layer-bar-track"><div id="bar-layer-4" class="layer-bar-fill" style="width:0%; background:#06b6d4;"></div></div>
@@ -774,16 +1026,22 @@
                 </div>
             </div>
 
-            <!-- Bottom: 4-Bucket Filtered Stock Table -->
+            <!-- Bottom: Filtered Stock Table -->
             <div class="glass-card" style="margin-top:1.5rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-                    <h3 style="font-size:1.1rem; font-weight:700; color:#fff;">📋 4-Bucket 종목 스크리닝 목록</h3>
-                    <div style="display:flex; gap:0.5rem;" id="qas-bucket-filters">
-                        <button class="btn btn-sm" onclick="filterQASTable('ALL')" style="background:rgba(255,255,255,0.1);">전체보기</button>
-                        <button class="btn btn-sm badge-emerging" onclick="filterQASTable('Emerging Q')">🟢 Emerging Q</button>
-                        <button class="btn btn-sm badge-accel" onclick="filterQASTable('Q Acceleration')">🔵 Q Acceleration</button>
-                        <button class="btn btn-sm badge-mature" onclick="filterQASTable('Mature Q')">🟡 Mature Q</button>
-                        <button class="btn btn-sm badge-peak" onclick="filterQASTable('Peak Q')">🔴 Peak Q</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.75rem;">
+                    <div style="display:flex; align-items:center; gap:0.75rem;">
+                        <h3 style="font-size:1.1rem; font-weight:700; color:#fff;">📋 종목 스크리닝 목록</h3>
+                        <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; color:#fca5a5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); padding:0.25rem 0.6rem; border-radius:6px; cursor:pointer; margin-bottom:0;">
+                            <input type="checkbox" id="chk-hide-veto" onchange="toggleHideVeto(this.checked)" style="accent-color:#ef4444; cursor:pointer;">
+                            🚨 VETO 결함 종목 숨기기
+                        </label>
+                    </div>
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;" id="qas-quadrant-filters">
+                        <button class="btn btn-sm" onclick="filterQASTableByQuadrant('ALL')" id="filter-btn-all" style="background:rgba(255,255,255,0.15); color:#fff; font-weight:700;">전체보기</button>
+                        <button class="btn btn-sm quadrant-q1" onclick="filterQASTableByQuadrant('Q1: Optimal Entry')">💎 Q1: Optimal Entry</button>
+                        <button class="btn btn-sm quadrant-q2" onclick="filterQASTableByQuadrant('Q2: High Quality Late')">⏳ Q2: High Quality Late</button>
+                        <button class="btn btn-sm quadrant-q3" onclick="filterQASTableByQuadrant('Q3: Momentum Trap')">⚠️ Q3: Momentum Trap</button>
+                        <button class="btn btn-sm quadrant-q4" onclick="filterQASTableByQuadrant('Q4: Avoid')">❌ Q4: Avoid</button>
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -792,12 +1050,15 @@
                             <tr>
                                 <th>종목명(코드)</th>
                                 <th>현재가</th>
+                                <th>BAE Alpha</th>
+                                <th>2D 사분면</th>
+                                <th>살 가치 (Moat)</th>
+                                <th>타이밍 (Timing)</th>
+                                <th>Veto 검증</th>
+                                <th>수명 주기</th>
+                                <th>Price Lag</th>
                                 <th>Bucket</th>
                                 <th>Action</th>
-                                <th>Q-Type</th>
-                                <th>신뢰도</th>
-                                <th>Cycle Position</th>
-                                <th>Cycle Accel</th>
                                 <th>선택</th>
                             </tr>
                         </thead>
@@ -1105,6 +1366,27 @@
             }
         }
 
+        let currentQASChartMode = '2D';
+
+        function switchQASChartMode(mode) {
+            currentQASChartMode = mode;
+            const btn2D = document.getElementById("btn-chart-mode-2d");
+            const btnCycle = document.getElementById("btn-chart-mode-cycle");
+            const title = document.getElementById("qas-chart-title");
+            if (mode === '2D') {
+                if (btn2D) { btn2D.style.background = '#10b981'; btn2D.style.color = '#fff'; btn2D.style.fontWeight = '700'; }
+                if (btnCycle) { btnCycle.style.background = 'rgba(255,255,255,0.1)'; btnCycle.style.color = '#9ca3af'; btnCycle.style.fontWeight = 'normal'; }
+                if (title) title.innerText = "📊 2D 직교 매트릭스: 살 가치(Moat) vs 살 타이밍(Timing)";
+            } else {
+                if (btn2D) { btn2D.style.background = 'rgba(255,255,255,0.1)'; btn2D.style.color = '#9ca3af'; btn2D.style.fontWeight = 'normal'; }
+                if (btnCycle) { btnCycle.style.background = '#3b82f6'; btnCycle.style.color = '#fff'; btnCycle.style.fontWeight = '700'; }
+                if (title) title.innerText = "📊 Cycle Position vs Cycle Acceleration 사분면 매트릭스";
+            }
+            if (qasData && qasData.profiles) {
+                renderQASScatterChart(qasData.profiles);
+            }
+        }
+
         function renderQASScatterChart(profiles) {
             const ctx = document.getElementById("qasScatterChart");
             if (!ctx) return;
@@ -1112,67 +1394,120 @@
             if (qasScatterChartInstance) {
                 qasScatterChartInstance.destroy();
             }
-            
-            // Bucket별 데이터 분할
-            const emPoints = [];
-            const qaPoints = [];
-            const maPoints = [];
-            const pkPoints = [];
-            
-            profiles.forEach(p => {
-                const pt = {
-                    x: p.cycle_position,
-                    y: p.cycle_acceleration,
-                    profile: p
-                };
-                if (p.bucket === "Emerging Q") emPoints.push(pt);
-                else if (p.bucket === "Q Acceleration") qaPoints.push(pt);
-                else if (p.bucket === "Mature Q") maPoints.push(pt);
-                else pkPoints.push(pt);
-            });
+
+            let datasets = [];
+            let xTitle = "";
+            let yTitle = "";
+
+            if (currentQASChartMode === '2D') {
+                xTitle = '살 가치 (Worth Buying / Moat & Structural Bottleneck) ➔';
+                yTitle = '지금 살 타이밍 (Buy Now / Timing & Price Disconnect) ➔';
+
+                const q1Points = [];
+                const q2Points = [];
+                const q3Points = [];
+                const q4Points = [];
+                const vetoPoints = [];
+
+                profiles.forEach(p => {
+                    const pt = {
+                        x: p.worth_buying_score !== undefined ? p.worth_buying_score : 50,
+                        y: p.buy_now_score !== undefined ? p.buy_now_score : 50,
+                        profile: p
+                    };
+                    if (p.is_vetoed) {
+                        vetoPoints.push(pt);
+                    } else if (p.quadrant && p.quadrant.startsWith("Q1")) {
+                        q1Points.push(pt);
+                    } else if (p.quadrant && p.quadrant.startsWith("Q2")) {
+                        q2Points.push(pt);
+                    } else if (p.quadrant && p.quadrant.startsWith("Q3")) {
+                        q3Points.push(pt);
+                    } else {
+                        q4Points.push(pt);
+                    }
+                });
+
+                datasets = [
+                    {
+                        label: '💎 Q1: Optimal Entry (적극 매수)',
+                        data: q1Points,
+                        backgroundColor: '#10b981',
+                        borderColor: '#34d399',
+                        borderWidth: 2,
+                        pointRadius: 9,
+                        pointHoverRadius: 13
+                    },
+                    {
+                        label: '⏳ Q2: High Quality Late (눌림목 대기)',
+                        data: q2Points,
+                        backgroundColor: '#f59e0b',
+                        borderColor: '#fbbf24',
+                        borderWidth: 2,
+                        pointRadius: 8,
+                        pointHoverRadius: 12
+                    },
+                    {
+                        label: '⚠️ Q3: Momentum Trap (단타 한정)',
+                        data: q3Points,
+                        backgroundColor: '#f43f5e',
+                        borderColor: '#fda4af',
+                        borderWidth: 2,
+                        pointRadius: 8,
+                        pointHoverRadius: 12
+                    },
+                    {
+                        label: '❌ Q4: Avoid (완전 회피)',
+                        data: q4Points,
+                        backgroundColor: '#64748b',
+                        borderColor: '#94a3b8',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 10
+                    },
+                    {
+                        label: '🚨 VETO 결함 탈락주',
+                        data: vetoPoints,
+                        backgroundColor: '#ef4444',
+                        borderColor: '#b91c1c',
+                        borderWidth: 3,
+                        pointRadius: 10,
+                        pointStyle: 'crossRot',
+                        pointHoverRadius: 14
+                    }
+                ];
+            } else {
+                xTitle = 'Cycle Position (← 성숙/피크 | 초기 단계 →)';
+                yTitle = 'Cycle Acceleration (↑ 수주/EPS 가속도 폭발)';
+
+                const emPoints = [];
+                const qaPoints = [];
+                const maPoints = [];
+                const pkPoints = [];
+                
+                profiles.forEach(p => {
+                    const pt = {
+                        x: p.cycle_position,
+                        y: p.cycle_acceleration,
+                        profile: p
+                    };
+                    if (p.bucket === "Emerging Q") emPoints.push(pt);
+                    else if (p.bucket === "Q Acceleration") qaPoints.push(pt);
+                    else if (p.bucket === "Mature Q") maPoints.push(pt);
+                    else pkPoints.push(pt);
+                });
+
+                datasets = [
+                    { label: '🟢 Emerging Q (A)', data: emPoints, backgroundColor: '#10b981', borderColor: '#34d399', borderWidth: 2, pointRadius: 8, pointHoverRadius: 12 },
+                    { label: '🔵 Q Acceleration (B)', data: qaPoints, backgroundColor: '#3b82f6', borderColor: '#60a5fa', borderWidth: 2, pointRadius: 8, pointHoverRadius: 12 },
+                    { label: '🟡 Mature Q (C)', data: maPoints, backgroundColor: '#f59e0b', borderColor: '#fbbf24', borderWidth: 2, pointRadius: 7, pointHoverRadius: 11 },
+                    { label: '🔴 Peak Q (D)', data: pkPoints, backgroundColor: '#ef4444', borderColor: '#f87171', borderWidth: 2, pointRadius: 7, pointHoverRadius: 11 }
+                ];
+            }
             
             qasScatterChartInstance = new Chart(ctx, {
                 type: 'scatter',
-                data: {
-                    datasets: [
-                        {
-                            label: '🟢 Emerging Q (A)',
-                            data: emPoints,
-                            backgroundColor: '#10b981',
-                            borderColor: '#34d399',
-                            borderWidth: 2,
-                            pointRadius: 8,
-                            pointHoverRadius: 12
-                        },
-                        {
-                            label: '🔵 Q Acceleration (B)',
-                            data: qaPoints,
-                            backgroundColor: '#3b82f6',
-                            borderColor: '#60a5fa',
-                            borderWidth: 2,
-                            pointRadius: 8,
-                            pointHoverRadius: 12
-                        },
-                        {
-                            label: '🟡 Mature Q (C)',
-                            data: maPoints,
-                            backgroundColor: '#f59e0b',
-                            borderColor: '#fbbf24',
-                            borderWidth: 2,
-                            pointRadius: 7,
-                            pointHoverRadius: 11
-                        },
-                        {
-                            label: '🔴 Peak Q (D)',
-                            data: pkPoints,
-                            backgroundColor: '#ef4444',
-                            borderColor: '#f87171',
-                            borderWidth: 2,
-                            pointRadius: 7,
-                            pointHoverRadius: 11
-                        }
-                    ]
-                },
+                data: { datasets: datasets },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -1188,18 +1523,28 @@
                     },
                     plugins: {
                         legend: {
-                            labels: { color: '#f3f4f6', font: { family: 'Inter', size: 12 } }
+                            labels: { color: '#f3f4f6', font: { family: 'Inter', size: 11 } }
                         },
                         tooltip: {
                             callbacks: {
                                 label: (context) => {
                                     const p = context.raw.profile;
-                                    return [
-                                        `${p.company_name} (${p.ticker}) - [${p.action}]`,
-                                        `버킷: ${p.bucket} | Q-Type: ${p.q_type}`,
-                                        `Cycle Pos: ${p.cycle_position} | Accel: ${p.cycle_acceleration}`,
-                                        `현재가: ${p.close_price.toLocaleString()}원`
-                                    ];
+                                    if (currentQASChartMode === '2D') {
+                                        return [
+                                            `${p.company_name} (${p.ticker}) - [${p.action}]`,
+                                            `사분면: ${p.quadrant}`,
+                                            `살 가치(Moat): ${(p.worth_buying_score||50).toFixed(1)} | 살 타이밍: ${(p.buy_now_score||50).toFixed(1)}`,
+                                            `BAE Alpha: ${(p.bae_alpha_score||50).toFixed(1)} pt`,
+                                            p.is_vetoed ? `🚨 VETO: ${(p.veto_reasons||[]).join(', ')}` : `✅ Veto 검증 통과`
+                                        ];
+                                    } else {
+                                        return [
+                                            `${p.company_name} (${p.ticker}) - [${p.action}]`,
+                                            `버킷: ${p.bucket} | Q-Type: ${p.q_type}`,
+                                            `Cycle Pos: ${p.cycle_position} | Accel: ${p.cycle_acceleration}`,
+                                            `현재가: ${p.close_price.toLocaleString()}원`
+                                        ];
+                                    }
                                 }
                             }
                         }
@@ -1210,7 +1555,7 @@
                             max: 100,
                             title: {
                                 display: true,
-                                text: 'Cycle Position (← 성숙/피크 | 초기 단계 →)',
+                                text: xTitle,
                                 color: '#9ca3af',
                                 font: { family: 'Inter', size: 12, weight: 'bold' }
                             },
@@ -1222,7 +1567,7 @@
                             max: 100,
                             title: {
                                 display: true,
-                                text: 'Cycle Acceleration (↑ 수주/EPS 가속도 폭발)',
+                                text: yTitle,
                                 color: '#9ca3af',
                                 font: { family: 'Inter', size: 12, weight: 'bold' }
                             },
@@ -1252,6 +1597,17 @@
             else if (p.bucket === "Q Acceleration") bBadge.classList.add("badge-accel");
             else if (p.bucket === "Mature Q") bBadge.classList.add("badge-mature");
             else bBadge.classList.add("badge-peak");
+
+            // Price Lag Badge in Drawer
+            const lagBadge = document.getElementById("detail-lag-badge");
+            if (lagBadge) {
+                const stage = p.price_lag_stage || "Diffusion";
+                lagBadge.className = "badge";
+                lagBadge.innerText = stage;
+                if (stage === "Discovery") lagBadge.classList.add("stage-badge-discovery");
+                else if (stage === "Diffusion") lagBadge.classList.add("stage-badge-diffusion");
+                else lagBadge.classList.add("stage-badge-pricedin");
+            }
             
             // Action Badge
             const aBadge = document.getElementById("detail-action-badge");
@@ -1275,6 +1631,96 @@
             else if (p.data_confidence === "B") confElem.classList.add("badge-conf-b");
             else confElem.classList.add("badge-conf-c");
             
+            // BAE 5-Axis Scorecard Update
+            const vec = p.bae_vector || {};
+            const baeTicker = document.getElementById("bae-target-ticker");
+            if (baeTicker) baeTicker.innerText = `${p.company_name} (${p.ticker})`;
+            
+            const bScore = document.getElementById("bae-total-alpha-score");
+            if (bScore) bScore.innerText = (p.bae_alpha_score || 50).toFixed(1);
+
+            const bMult = document.getElementById("bae-mult-index");
+            if (bMult) bMult.innerText = `${(vec.multiplicative_index || 1.0).toFixed(2)}x`;
+
+            const bStage = document.getElementById("bae-price-lag-badge");
+            if (bStage) {
+                const stage = p.price_lag_stage || "Diffusion";
+                bStage.className = "badge";
+                if (stage === "Discovery") {
+                    bStage.classList.add("stage-badge-discovery");
+                    bStage.innerText = "🟢 Discovery (발견 단계: Max Alpha)";
+                } else if (stage === "Diffusion") {
+                    bStage.classList.add("stage-badge-diffusion");
+                    bStage.innerText = "🔵 Diffusion (확산 단계: 추세 추종)";
+                } else {
+                    bStage.classList.add("stage-badge-pricedin");
+                    bStage.innerText = "🟡 Priced-in (선반영/과열 주의)";
+                }
+            }
+
+            const setVal = (id, val) => {
+                const elem = document.getElementById(id);
+                if (elem) elem.innerText = (val !== undefined ? val : 50).toFixed(1);
+            };
+            setVal("bae-axis-intensity", vec.bottleneck_intensity);
+            setVal("bae-axis-elasticity", vec.elasticity);
+            setVal("bae-axis-capture", vec.economic_capture);
+            setVal("bae-axis-conversion", vec.earnings_conversion);
+            setVal("bae-axis-disconnect", vec.market_disconnect);
+
+            // Fetch & Render Causal Value Path for this stock
+            fetchAndRenderCausalPath(p.ticker);
+
+            // Veto Banner in BAE Card
+            const vetoBanner = document.getElementById("bae-veto-banner");
+            if (vetoBanner) {
+                if (p.is_vetoed) {
+                    vetoBanner.style.display = "block";
+                    document.getElementById("bae-veto-banner-desc").innerText = (p.veto_reasons || []).join(" | ");
+                } else {
+                    vetoBanner.style.display = "none";
+                }
+            }
+
+            // 2D Dual Axis & Quadrant Update
+            const quadBadge = document.getElementById("bae-quadrant-badge");
+            if (quadBadge) {
+                const q = p.quadrant || "Q1: Optimal Entry";
+                quadBadge.innerText = q;
+                quadBadge.className = "badge";
+                if (q.startsWith("Q1")) quadBadge.classList.add("quadrant-q1");
+                else if (q.startsWith("Q2")) quadBadge.classList.add("quadrant-q2");
+                else if (q.startsWith("Q3")) quadBadge.classList.add("quadrant-q3");
+                else quadBadge.classList.add("quadrant-q4");
+            }
+            if (document.getElementById("bae-quadrant-action")) {
+                document.getElementById("bae-quadrant-action").innerText = p.quadrant_action || "";
+            }
+            if (document.getElementById("bae-worth-buying-score")) {
+                const w = p.worth_buying_score !== undefined ? p.worth_buying_score : 50;
+                document.getElementById("bae-worth-buying-score").innerText = `${w.toFixed(1)} pt`;
+                document.getElementById("bar-worth-buying").style.width = `${Math.min(100, Math.max(0, w))}%`;
+            }
+            if (document.getElementById("bae-buy-now-score")) {
+                const b = p.buy_now_score !== undefined ? p.buy_now_score : 50;
+                document.getElementById("bae-buy-now-score").innerText = `${b.toFixed(1)} pt`;
+                document.getElementById("bar-buy-now").style.width = `${Math.min(100, Math.max(0, b))}%`;
+            }
+
+            // Bottleneck Timeline
+            if (document.getElementById("bae-duration-type")) {
+                document.getElementById("bae-duration-type").innerText = p.duration_type || "Structural (2~4Y)";
+            }
+            if (document.getElementById("bae-lead-time")) {
+                document.getElementById("bae-lead-time").innerText = (p.lead_time_months || 24).toFixed(0);
+            }
+            if (document.getElementById("bae-debottleneck-year")) {
+                document.getElementById("bae-debottleneck-year").innerText = (p.debottleneck_year || 2027).toFixed(1);
+            }
+            if (document.getElementById("bae-duration-score")) {
+                document.getElementById("bae-duration-score").innerText = (p.duration_score !== undefined ? p.duration_score : 80).toFixed(1);
+            }
+
             // 8-Layers Bar & Value
             const setLayer = (idNum, val) => {
                 const valElem = document.getElementById(`val-layer-${idNum}`);
@@ -1311,6 +1757,152 @@
             }
         }
 
+        async function fetchAndRenderCausalPath(ticker) {
+            const container = document.getElementById("causal-path-container");
+            if (!container) return;
+            try {
+                const res = await fetch(`${API_BASE}/api/vnext/bae/path/${ticker}`);
+                if (!res.ok) throw new Error("Path not found");
+                const data = await res.json();
+                if (!data.paths || data.paths.length === 0) {
+                    container.innerHTML = `<span style="color:#64748b; font-size:0.8rem;">* 이 종목에 연결된 인과 경로가 아직 Knowledge Graph에 등록되지 않았습니다 (일반 종목)</span>`;
+                    return;
+                }
+                const path = data.paths[0]; // First path
+                container.innerHTML = path.map((node, idx) => {
+                    const typeClass = (node.node_type || "").toLowerCase();
+                    const isLast = idx === path.length - 1;
+                    return `
+                        <div class="causal-node ${typeClass}">
+                            <div class="causal-node-type">${node.node_type}</div>
+                            <div class="causal-node-name">${node.name}</div>
+                            ${node.metrics && Object.keys(node.metrics).length > 0 ? 
+                                `<div class="causal-node-desc">${Object.entries(node.metrics).map(([k,v])=>`${k}: ${v}`).join(' | ')}</div>` : 
+                                (node.description ? `<div class="causal-node-desc">${node.description}</div>` : '')
+                            }
+                        </div>
+                        ${!isLast ? `<span class="causal-arrow">➔</span>` : ''}
+                    `;
+                }).join("");
+            } catch (err) {
+                container.innerHTML = `<span style="color:#64748b; font-size:0.8rem;">* Knowledge Graph 탐색 대기 중</span>`;
+            }
+        }
+
+        async function runBAEScenario(scenarioKey) {
+            showLoading("BAE 병목 알파 시뮬레이션 연산 중...");
+            try {
+                const res = await fetch(`${API_BASE}/api/vnext/bae/simulate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scenario: scenarioKey })
+                });
+                if (!res.ok) throw new Error("시뮬레이션 실행 실패");
+                const data = await res.json();
+                
+                // Update BAE Target Header
+                document.getElementById("bae-target-ticker").innerText = `${data.company_name} (${data.ticker})`;
+                document.getElementById("bae-total-alpha-score").innerText = data.normalized_score.toFixed(1);
+                document.getElementById("bae-mult-index").innerText = `${data.raw_multiplier.toFixed(2)}x`;
+                
+                const p = data.params || {};
+                // If hardware
+                if (data.domain === "Hardware/Semiconductor") {
+                    document.getElementById("bae-axis-intensity").innerText = ((p.delta_intensity || 0.25) * 100 + 70).toFixed(1);
+                    document.getElementById("bae-axis-elasticity").innerText = ((p.time_multiplier || 2.0) * 35).toFixed(1);
+                    document.getElementById("bae-axis-capture").innerText = ((p.asp_capture || 0.4) * 100 + 55).toFixed(1);
+                    document.getElementById("bae-axis-conversion").innerText = ((p.earnings_conversion || 0.85) * 100).toFixed(1);
+                    document.getElementById("bae-axis-disconnect").innerText = ((p.price_lag || 1.3) * 60).toFixed(1);
+                    document.getElementById("bae-price-lag-badge").className = "badge stage-badge-discovery";
+                    document.getElementById("bae-price-lag-badge").innerText = "🟢 Discovery (발견 단계: Max Alpha)";
+                } else {
+                    document.getElementById("bae-axis-intensity").innerText = ((p.fleet_utilization || 0.95) * 95).toFixed(1);
+                    document.getElementById("bae-axis-elasticity").innerText = ((p.rate_elasticity || 2.5) * 35).toFixed(1);
+                    document.getElementById("bae-axis-capture").innerText = ((p.ton_mile || 1.3) * 65).toFixed(1);
+                    document.getElementById("bae-axis-conversion").innerText = ((p.operating_leverage || 1.8) * 45).toFixed(1);
+                    document.getElementById("bae-axis-disconnect").innerText = ((p.price_lag || 1.3) * 62).toFixed(1);
+                    document.getElementById("bae-price-lag-badge").className = "badge stage-badge-discovery";
+                    document.getElementById("bae-price-lag-badge").innerText = "🟢 Discovery (발견 단계: 톤마일 급증)";
+                }
+
+                // Update 2D Dual Axis & Veto from scenario response
+                const dual = data.dual_axis || {};
+                const veto = data.veto_result || {};
+                const time = data.timeline || {};
+
+                const vetoBanner = document.getElementById("bae-veto-banner");
+                if (vetoBanner) {
+                    if (veto.is_vetoed) {
+                        vetoBanner.style.display = "block";
+                        document.getElementById("bae-veto-banner-desc").innerText = (veto.veto_reasons || []).join(" | ");
+                    } else {
+                        vetoBanner.style.display = "none";
+                    }
+                }
+
+                const quadBadge = document.getElementById("bae-quadrant-badge");
+                if (quadBadge) {
+                    const q = dual.quadrant || "Q1: Optimal Entry";
+                    quadBadge.innerText = q;
+                    quadBadge.className = "badge";
+                    if (q.startsWith("Q1")) quadBadge.classList.add("quadrant-q1");
+                    else if (q.startsWith("Q2")) quadBadge.classList.add("quadrant-q2");
+                    else if (q.startsWith("Q3")) quadBadge.classList.add("quadrant-q3");
+                    else quadBadge.classList.add("quadrant-q4");
+                }
+                if (document.getElementById("bae-quadrant-action")) {
+                    document.getElementById("bae-quadrant-action").innerText = dual.quadrant_action || "";
+                }
+                if (document.getElementById("bae-worth-buying-score")) {
+                    const w = dual.worth_buying_score !== undefined ? dual.worth_buying_score : 85;
+                    document.getElementById("bae-worth-buying-score").innerText = `${w.toFixed(1)} pt`;
+                    document.getElementById("bar-worth-buying").style.width = `${Math.min(100, Math.max(0, w))}%`;
+                }
+                if (document.getElementById("bae-buy-now-score")) {
+                    const b = dual.buy_now_score !== undefined ? dual.buy_now_score : 80;
+                    document.getElementById("bae-buy-now-score").innerText = `${b.toFixed(1)} pt`;
+                    document.getElementById("bar-buy-now").style.width = `${Math.min(100, Math.max(0, b))}%`;
+                }
+                if (document.getElementById("bae-duration-type")) {
+                    document.getElementById("bae-duration-type").innerText = time.duration_type || "Structural (2~4Y)";
+                }
+                if (document.getElementById("bae-lead-time")) {
+                    document.getElementById("bae-lead-time").innerText = (time.lead_time_months || 24).toFixed(0);
+                }
+                if (document.getElementById("bae-debottleneck-year")) {
+                    document.getElementById("bae-debottleneck-year").innerText = (time.debottleneck_year || 2027).toFixed(1);
+                }
+                if (document.getElementById("bae-duration-score")) {
+                    document.getElementById("bae-duration-score").innerText = (time.duration_score !== undefined ? time.duration_score : 80).toFixed(1);
+                }
+
+                // Render causal path from simulation response
+                const container = document.getElementById("causal-path-container");
+                if (container && data.paths && data.paths.length > 0) {
+                    const path = data.paths[0];
+                    container.innerHTML = path.map((node, idx) => {
+                        const typeClass = (node.node_type || "").toLowerCase();
+                        const isLast = idx === path.length - 1;
+                        return `
+                            <div class="causal-node ${typeClass}">
+                                <div class="causal-node-type">${node.node_type}</div>
+                                <div class="causal-node-name">${node.name}</div>
+                                <div class="causal-node-desc">${node.description || ''}</div>
+                            </div>
+                            ${!isLast ? `<span class="causal-arrow">➔</span>` : ''}
+                        `;
+                    }).join("");
+                }
+                
+                document.getElementById("active-scenario-indicator").innerText = `✓ [${data.scenario_title}] 시뮬레이션 적용 완료`;
+            } catch (err) {
+                console.error("runBAEScenario error:", err);
+                alert("시뮬레이션 오류: " + err.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
         function renderQASTable(profiles) {
             const tbody = document.getElementById("qas-table-body");
             if (!tbody) return;
@@ -1336,16 +1928,36 @@
                 else if (p.action === "HOLD") aClass = "action-hold";
                 else if (p.action === "REDUCE") aClass = "action-reduce";
                 else if (p.action === "AVOID") aClass = "action-avoid";
+
+                const stage = p.price_lag_stage || "Diffusion";
+                let stageClass = "stage-badge-diffusion";
+                if (stage === "Discovery") stageClass = "stage-badge-discovery";
+                else if (stage === "Priced-in") stageClass = "stage-badge-pricedin";
+
+                const q = p.quadrant || "Q1: Optimal Entry";
+                let qClass = "quadrant-q1";
+                if (q.startsWith("Q2")) qClass = "quadrant-q2";
+                else if (q.startsWith("Q3")) qClass = "quadrant-q3";
+                else if (q.startsWith("Q4")) qClass = "quadrant-q4";
+
+                const vetoBadge = p.is_vetoed ? 
+                    `<span class="badge badge-veto" title="${(p.veto_reasons||[]).join(' | ')}">🚨 VETO</span>` : 
+                    `<span class="badge badge-pass">✅ PASS</span>`;
+
+                const alphaScoreColor = p.is_vetoed ? '#f87171' : '#34d399';
                 
                 tr.innerHTML = `
                     <td style="font-weight:700; color:#fff;">${p.company_name} <span style="font-size:0.75rem; color:var(--text-secondary);">(${p.ticker})</span></td>
                     <td style="font-weight:600;">${p.close_price.toLocaleString()}원</td>
+                    <td style="font-weight:800; color:${alphaScoreColor};">${(p.bae_alpha_score || 50).toFixed(1)} pt</td>
+                    <td><span class="badge ${qClass}" style="font-size:0.72rem;">${q}</span></td>
+                    <td style="font-weight:700; color:#60a5fa;">${(p.worth_buying_score !== undefined ? p.worth_buying_score : 50).toFixed(1)}</td>
+                    <td style="font-weight:700; color:#34d399;">${(p.buy_now_score !== undefined ? p.buy_now_score : 50).toFixed(1)}</td>
+                    <td>${vetoBadge}</td>
+                    <td style="font-size:0.75rem; color:#c084fc;">${p.duration_type || 'Structural'}</td>
+                    <td><span class="badge ${stageClass}">${stage}</span></td>
                     <td><span class="badge ${bClass}">${p.bucket}</span></td>
                     <td><span class="badge ${aClass}">${p.action}</span></td>
-                    <td style="font-size:0.8rem; color:#60a5fa;">${p.q_type}</td>
-                    <td><span class="badge badge-conf-${p.data_confidence.toLowerCase()}">Class ${p.data_confidence}</span></td>
-                    <td style="font-weight:700; color:#fbbf24;">${p.cycle_position}</td>
-                    <td style="font-weight:700; color:#ec4899;">${p.cycle_acceleration}</td>
                     <td><button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); selectQASStock('${p.ticker}')">선택</button></td>
                 `;
                 tbody.appendChild(tr);
