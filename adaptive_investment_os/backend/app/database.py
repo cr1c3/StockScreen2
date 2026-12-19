@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, BASE_DIR
 
@@ -43,6 +43,38 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def ensure_schema_migrations(target_engine=None):
+    """Idempotent schema migrations for columns added after initial table creation."""
+    eng = target_engine or engine
+    try:
+        insp = inspect(eng)
+        if insp.has_table("investor_flow"):
+            cols = {c["name"] for c in insp.get_columns("investor_flow")}
+            if "foreign_hold_ratio" not in cols:
+                with eng.begin() as conn:
+                    conn.execute(text("ALTER TABLE investor_flow ADD COLUMN foreign_hold_ratio NUMERIC(6, 2)"))
+                print("✅ [DB Migration] Added investor_flow.foreign_hold_ratio column.")
+
+        if insp.has_table("portfolio_state"):
+            p_cols = {c["name"] for c in insp.get_columns("portfolio_state")}
+            additions = [
+                ("entry_date", "DATE"),
+                ("initial_quantity", "NUMERIC(12, 2)"),
+                ("partial_taken", "BOOLEAN DEFAULT 0"),
+                ("first_target", "NUMERIC(12, 2)"),
+                ("sector", "VARCHAR(100)"),
+            ]
+            if eng.dialect.name == "postgresql":
+                additions[2] = ("partial_taken", "BOOLEAN DEFAULT FALSE")
+            for col_name, col_type in additions:
+                if col_name not in p_cols:
+                    with eng.begin() as conn:
+                        conn.execute(text(f"ALTER TABLE portfolio_state ADD COLUMN {col_name} {col_type}"))
+                    print(f"✅ [DB Migration] Added portfolio_state.{col_name} column.")
+    except Exception as e:
+        print(f"⚠️ [DB Migration] Schema migration check warning: {e}")
+
 
 def init_db_extensions():
     """Initialize pgvector and TimescaleDB extensions if available"""

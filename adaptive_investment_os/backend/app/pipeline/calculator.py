@@ -6,7 +6,13 @@ class Calculator:
     def __init__(self):
         pass
 
-    def calculate_features(self, df_ohlcv: pd.DataFrame, df_metadata: pd.DataFrame = None, df_fundamentals: pd.DataFrame = None) -> pd.DataFrame:
+    def calculate_features(
+        self,
+        df_ohlcv: pd.DataFrame,
+        df_metadata: pd.DataFrame = None,
+        df_fundamentals: pd.DataFrame = None,
+        df_investor_flow: pd.DataFrame = None,
+    ) -> pd.DataFrame:
         """
         주가 시세(OHLCV) 및 섹터/재무 메타데이터를 결합하여 Polars 기반으로 피처들을 고속 계산합니다.
         """
@@ -240,16 +246,43 @@ class Calculator:
             "close": "close_price"
         })
         
-        # change_pct 계산
-        result_df["change_pct"] = result_df["Change"].fillna(0.0) * 100 if "Change" in result_df.columns else 0.0
+        # change_pct 계산 (Change 컬럼이 없을 경우 prev_close 대비 등락률 직접 산출)
+        if "Change" in result_df.columns:
+            result_df["change_pct"] = result_df["Change"].fillna(0.0) * 100
+        else:
+            prev = result_df["prev_close"].replace(0, np.nan)
+            result_df["change_pct"] = (((result_df["close_price"] - prev) / prev) * 100.0).fillna(0.0)
         result_df["prev_close"] = result_df["prev_close"].fillna(result_df["close_price"])
+
+        # 투자자 수급 비율(기관/외국인 순매수량 / 거래량) 병합
+        if df_investor_flow is not None and not df_investor_flow.empty:
+            flow_sub = df_investor_flow[["ticker", "trade_date", "institution_buy", "foreign_buy"]].copy()
+            flow_sub["trade_date"] = pd.to_datetime(flow_sub["trade_date"]).dt.date
+            result_df["trade_date_key"] = pd.to_datetime(result_df["trade_date"]).dt.date
+            result_df = result_df.merge(
+                flow_sub,
+                left_on=["ticker", "trade_date_key"],
+                right_on=["ticker", "trade_date"],
+                how="left",
+                suffixes=("", "_flow"),
+            )
+            if "trade_date_flow" in result_df.columns:
+                result_df = result_df.drop(columns=["trade_date_flow"])
+            result_df = result_df.drop(columns=["trade_date_key"])
+            vol_safe = result_df["volume"].replace(0, np.nan)
+            result_df["institution_buy_ratio"] = (result_df["institution_buy"] / vol_safe).clip(-1.0, 1.0)
+            result_df["foreign_buy_ratio"] = (result_df["foreign_buy"] / vol_safe).clip(-1.0, 1.0)
+        else:
+            result_df["institution_buy_ratio"] = np.nan
+            result_df["foreign_buy_ratio"] = np.nan
         
         # 불필요 중간 열 제거 및 저장 필드 구성
         final_cols = [
             "ticker", "trade_date", "close_price", "prev_close", "change_pct", "market_cap",
             "ma5", "ma10", "ma20", "ma50", "ma60", "ma120", "ma150", "ma200", "ma240", "trend_score", "trend_stage", "ma_alignment",
             "rs_score", "rsi14", "roc20", "volume", "avg_volume20", "volume_ratio", "volume_dryup",
-            "atr14", "atr_pct", "vcp_score", "vcp_count", "vcp_depth", "vcp_duration", "pivot_price"
+            "atr14", "atr_pct", "institution_buy_ratio", "foreign_buy_ratio",
+            "vcp_score", "vcp_count", "vcp_depth", "vcp_duration", "pivot_price"
         ]
         
         # 만약 재무 데이터가 머지되어 존재한다면 필드 추가

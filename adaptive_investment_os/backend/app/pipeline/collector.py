@@ -5,11 +5,11 @@ import random
 import requests
 import pandas as pd
 import FinanceDataReader as fdr
-import pykrx.stock as stock
 import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Optional
 from app.config import DART_API_KEY, RSS_FEEDS
 
 class Collector:
@@ -123,55 +123,129 @@ class Collector:
             return pd.concat(dfs, ignore_index=True)
         return pd.DataFrame()
 
-    def fetch_investor_flow(self, ticker: str, start_date: str, end_date: str) -> pd.DataFrame:
-        """
-        PyKRX를 사용하여 특정 종목의 일별 투자동향(기관, 외국인, 개인 순매수량)을 가져옵니다.
-        PyKRX 오류 시 거래소 데이터 개편에 의한 KeyError/API 오작동을 포착하여 0값으로 안전하게 Fallback합니다.
-        """
-        pykrx_start = start_date.replace("-", "")
-        pykrx_end = end_date.replace("-", "")
-        
+    @staticmethod
+    def _parse_signed_int(val) -> int:
+        """Parse Naver signed integer strings like '+4,051,865' or '-2,299,994'."""
+        if val is None:
+            return 0
+        s = str(val).strip().replace(",", "").replace("+", "")
+        if not s or s in ("-", "N/A", "NaN", "nan"):
+            return 0
         try:
-            df = stock.get_market_trading_volume_by_investor(pykrx_start, pykrx_end, ticker)
-            
-            if df.empty:
-                return self._get_empty_flow_df(ticker, start_date, end_date)
-            
-            df = df.reset_index()
-            df = df.rename(columns={
-                "날짜": "trade_date",
-                "기관합계": "institution_buy",
-                "외국인합계": "foreign_buy",
-                "개인": "individual_buy"
-            })
-            
-            df["ticker"] = ticker
-            df["trade_date"] = pd.to_datetime(df["trade_date"]).dt.date
-            
-            for col in ["institution_buy", "foreign_buy", "individual_buy"]:
-                if col not in df.columns:
-                    df[col] = 0
-                else:
-                    df[col] = df[col].fillna(0).astype(int)
-                    
-            return df[["ticker", "trade_date", "institution_buy", "foreign_buy", "individual_buy"]]
-            
+            return int(float(s))
+        except (ValueError, TypeError):
+            return 0
+
+    @staticmethod
+    def _parse_ratio_float(val) -> Optional[float]:
+        """Parse percentage strings like '45.86%' into float."""
+        if val is None:
+            return None
+        s = str(val).strip().replace("%", "").replace(",", "")
+        if not s or s in ("-", "N/A", "NaN", "nan"):
+            return None
+        try:
+            return round(float(s), 2)
+        except (ValueError, TypeError):
+            return None
+
+    def fetch_investor_flow(self, ticker: str, start_date: str, end_date: str, max_pages: int = 12) -> pd.DataFrame:
+        """
+        네이버 모바일 증권 trend API를 사용하여 특정 종목의 일별 투자자 수급(기관, 외국인, 개인 순매수량 및 외인 보유비중)을 수집합니다.
+        주의: Naver trend API는 page 파라미터 대신 bizdate 커서를 과거로 이동시켜 페이지네이션합니다.
+        실패 시 가짜 0값 행을 생성하지 않고 빈 DataFrame을 반환합니다.
+        """
+        cols = ["ticker", "trade_date", "institution_buy", "foreign_buy", "individual_buy", "foreign_hold_ratio"]
+        try:
+            start_dt = datetime.strptime(str(start_date)[:10], "%Y-%m-%d").date()
+            end_dt = datetime.strptime(str(end_date)[:10], "%Y-%m-%d").date()
+        except ValueError:
+            return pd.DataFrame(columns=cols)
+
+        if start_dt > end_dt:
+            return pd.DataFrame(columns=cols)
+
+        url = f"https://m.stock.naver.com/api/stock/{ticker}/trend"
+        headers = {
+            **self.headers,
+            "Accept": "application/json",
+            "Referer": f"https://m.stock.naver.com/domestic/stock/{ticker}/total",
+        }
+        cursor_bizdate = end_dt.strftime("%Y%m%d")
+        collected = {}
+        prev_oldest_date = None
+
+        try:
+            for _ in range(max_pages):
+                res = requests.get(
+                    url,
+                    params={"pageSize": 60, "bizdate": cursor_bizdate},
+                    headers=headers,
+                    timeout=6,
+                )
+                if res.status_code != 200:
+                    print(f"⚠️ [Collector] {ticker} 수급 API HTTP {res.status_code}")
+                    break
+
+                payload = res.json()
+                if not isinstance(payload, list) or not payload:
+                    break
+
+                oldest_in_batch = None
+                added_count = 0
+                for item in payload:
+                    bd = str(item.get("bizdate", "")).strip()
+                    if len(bd) != 8:
+                        continue
+                    try:
+                        t_date = datetime.strptime(bd, "%Y%m%d").date()
+                    except ValueError:
+                        continue
+
+                    if oldest_in_batch is None or t_date < oldest_in_batch:
+                        oldest_in_batch = t_date
+
+                    if start_dt <= t_date <= end_dt and t_date not in collected:
+                        collected[t_date] = {
+                            "ticker": ticker,
+                            "trade_date": t_date,
+                            "institution_buy": self._parse_signed_int(item.get("organPureBuyQuant")),
+                            "foreign_buy": self._parse_signed_int(item.get("foreignerPureBuyQuant")),
+                            "individual_buy": self._parse_signed_int(item.get("individualPureBuyQuant")),
+                            "foreign_hold_ratio": self._parse_ratio_float(item.get("foreignerHoldRatio")),
+                        }
+                        added_count += 1
+
+                if oldest_in_batch is None or oldest_in_batch <= start_dt:
+                    break
+                if prev_oldest_date is not None and oldest_in_batch >= prev_oldest_date:
+                    break
+                if added_count == 0 and oldest_in_batch > end_dt:
+                    # Still moving backward toward end_dt; allow cursor shift
+                    pass
+                elif added_count == 0 and oldest_in_batch <= start_dt:
+                    break
+
+                prev_oldest_date = oldest_in_batch
+                cursor_bizdate = (oldest_in_batch - timedelta(days=1)).strftime("%Y%m%d")
+
+            if not collected:
+                return pd.DataFrame(columns=cols)
+
+            df = pd.DataFrame(list(collected.values()))
+            df = df.sort_values("trade_date").reset_index(drop=True)
+            return df[cols]
         except Exception as e:
-            return self._get_empty_flow_df(ticker, start_date, end_date)
+            print(f"⚠️ [Collector] {ticker} 투자자 수급 수집 실패: {e}")
+            return pd.DataFrame(columns=cols)
 
     def _get_empty_flow_df(self, ticker: str, start_date: str, end_date: str) -> pd.DataFrame:
-        """수급 데이터 0값 채움 Fallback용 데이터프레임 생성"""
-        dates = pd.date_range(start_date, end_date)
-        df = pd.DataFrame({
-            "ticker": ticker,
-            "trade_date": [d.date() for d in dates],
-            "institution_buy": 0,
-            "foreign_buy": 0,
-            "individual_buy": 0
-        })
-        return df
+        """[Deprecated] 빈 수급 DataFrame 스키마 반환 (가짜 0행 미생성)"""
+        return pd.DataFrame(
+            columns=["ticker", "trade_date", "institution_buy", "foreign_buy", "individual_buy", "foreign_hold_ratio"]
+        )
 
-    def fetch_investor_flow_batch(self, tickers: list, start_date: str, end_date: str, max_workers: int = 15) -> pd.DataFrame:
+    def fetch_investor_flow_batch(self, tickers: list, start_date: str, end_date: str, max_workers: int = 10) -> pd.DataFrame:
         """
         여러 종목의 투자동향 데이터를 병렬 수집합니다.
         """
@@ -182,11 +256,11 @@ class Collector:
             for future in as_completed(futures):
                 ticker = futures[future]
                 try:
-                    df = future.result(timeout=10)
+                    df = future.result(timeout=15)
                     if not df.empty:
                         dfs.append(df)
                 except Exception as e:
-                    pass
+                    print(f"⚠️ [Collector] {ticker} 수급 배치 실패: {e}")
         if dfs:
             return pd.concat(dfs, ignore_index=True)
         return pd.DataFrame()

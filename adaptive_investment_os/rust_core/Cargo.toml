@@ -1,0 +1,17 @@
+[package]
+name = "aios_core"
+version = "0.2.0"
+edition = "2021"
+description = "High-performance deterministic indicators, risk kernel, and parallel backtest engine for Adaptive Investment OS"
+
+[lib]
+name = "aios_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+python = ["dep:pyo3"]
+
+[dependencies]
+rayon = "1.10"
+pyo3 = { version = "0.22", features = ["extension-module"], optional = true }

@@ -6,6 +6,8 @@ and Shannon's Demon Volatility Harvest rebalancing triggers.
 import math
 from typing import Dict, Any, List
 
+from app.core_bridge import HAS_RUST_CORE, aios_core
+
 class KellyPositionEngine:
     def __init__(self, max_portfolio_risk_budget: float = 0.20):
         self.max_risk_budget = max_portfolio_risk_budget
@@ -24,10 +26,20 @@ class KellyPositionEngine:
         """
         Computes Full, Half, and Quarter Kelly sizes with volatility scaling & risk budget cap.
         """
+        if HAS_RUST_CORE:
+            return dict(
+                aios_core.calculate_kelly_sizing(
+                    float(win_rate),
+                    float(win_loss_ratio),
+                    float(volatility),
+                    float(self.max_risk_budget),
+                )
+            )
+
         full_kelly = self.calculate_kelly_fraction(win_rate, win_loss_ratio)
         
         # Volatility penalty adjustment: higher volatility reduces Kelly fraction to avoid drawdowns
-        vol_scalar = 1.0 / (1.0 + (volatility * 2.0))
+        vol_scalar = 1.0 / (1.0 + (max(0.0, volatility) * 2.0))
         adjusted_full_kelly = min(self.max_risk_budget, full_kelly * vol_scalar)
 
         half_kelly = adjusted_full_kelly * 0.5
@@ -36,7 +48,7 @@ class KellyPositionEngine:
         return {
             "win_rate_pct": round(win_rate * 100, 1),
             "win_loss_ratio": round(win_loss_ratio, 2),
-            "volatility_pct": round(volatility * 100, 1),
+            "volatility_pct": round(max(0.0, volatility) * 100, 1),
             "full_kelly_pct": round(adjusted_full_kelly * 100, 2),
             "half_kelly_pct": round(half_kelly * 100, 2),
             "quarter_kelly_pct": round(quarter_kelly * 100, 2),
@@ -49,6 +61,14 @@ class KellyPositionEngine:
         Shannon's Demon Volatility Harvest evaluation.
         Conditions: Mean-reverting tendency, low correlation, sufficient volatility, low transaction cost.
         """
+        if HAS_RUST_CORE:
+            return dict(
+                aios_core.evaluate_volatility_harvest(
+                    float(correlation),
+                    float(asset_volatility),
+                    float(rebalance_cost_pct),
+                )
+            )
         is_low_correlation = correlation < 0.35
         has_sufficient_volatility = asset_volatility > 0.20 # >20% annualized vol
         cost_effective = rebalance_cost_pct < 0.003

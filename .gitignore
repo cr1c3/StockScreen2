@@ -1,9 +1,15 @@
 # Data files
 data/
 *.db
+*.db.gz
 *.csv
 *.parquet
 *.json
+cloud_output/
+
+# Rust / build artifacts
+rust_core/target/
+*.whl
 
 # Envs
 .env

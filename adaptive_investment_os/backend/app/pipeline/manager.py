@@ -165,8 +165,8 @@ class PipelineManager:
             # DB에서 기존 재무 정보 조회 (SQLite/PG 공통)
             existing_fundamental_tickers = set()
             try:
-                # 최근 수집된 feature_store의 최신 연간 실적이 있는 ticker 목록 조회
-                res = session.execute(text("SELECT DISTINCT ticker FROM feature_store WHERE revenue IS NOT NULL")).fetchall()
+                # 최근 수집된 feature_store의 영업이익률/실적이 있는 ticker 목록 조회
+                res = session.execute(text("SELECT DISTINCT ticker FROM feature_store WHERE operating_margin IS NOT NULL")).fetchall()
                 existing_fundamental_tickers = {r[0] for r in res}
             except Exception:
                 pass
@@ -241,15 +241,19 @@ class PipelineManager:
                 {"start_date": start_date_str, "end_date": target_date_str}
             )
             db_ohlcv_df = pd.DataFrame(res.fetchall(), columns=["ticker", "trade_date", "open", "high", "low", "close", "volume", "value"])
+
+            flow_res = session.execute(
+                text("SELECT ticker, trade_date, institution_buy, foreign_buy FROM investor_flow WHERE trade_date >= :start_date AND trade_date <= :end_date"),
+                {"start_date": start_date_str, "end_date": target_date_str}
+            )
+            db_flow_df = pd.DataFrame(flow_res.fetchall(), columns=["ticker", "trade_date", "institution_buy", "foreign_buy"])
             
-            # 기본 재무정보 로드 (Calculator 병합용)
-            # fundamentals가 새로 수집된 것이 있다면 반영하고, 나머지는 캐싱을 위해 DB 조회 혹은 기본값 사용
-            # 여기서는 편의상 dictionary 형태로 병합
             # 계산기 가동
             features_df = self.calculator.calculate_features(
                 df_ohlcv=db_ohlcv_df,
                 df_metadata=meta_df,
-                df_fundamentals=fundamentals_df
+                df_fundamentals=fundamentals_df,
+                df_investor_flow=db_flow_df,
             )
             
             # Convert trade_date to datetime.date to match target_date type
@@ -315,6 +319,9 @@ class PipelineManager:
                     
                     "atr14": val_or_none(row["atr14"]),
                     "atr_pct": val_or_none(row["atr_pct"]),
+
+                    "institution_buy_ratio": val_or_none(row.get("institution_buy_ratio")),
+                    "foreign_buy_ratio": val_or_none(row.get("foreign_buy_ratio")),
                     
                     "vcp_score": val_or_none(row["vcp_score"]),
                     "vcp_count": val_or_none(row["vcp_count"]),

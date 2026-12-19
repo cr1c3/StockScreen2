@@ -4,7 +4,7 @@ from typing import Dict, Any, List, Tuple
 from sqlalchemy import select, and_, func, desc
 from sqlalchemy.orm import Session
 
-from app.models.stock import StockMetadata, DailyOHLCV
+from app.models.stock import StockMetadata, DailyOHLCV, InvestorFlow
 from app.models.feature import FeatureStore
 from app.models.portfolio import TradeJournal
 from app.models.market_health import MarketHealthHistory
@@ -542,64 +542,89 @@ class MarketHealthEngine:
         # Weinstein Group Action
         group_details, _, _ = self.calculate_group_action(session, t_date)
 
-        # 6. 최종 종합 건강 점수 (Market Health Score)
-        # Strategy Stress가 클수록 시장이 위축됨 (- 반영)
-        health_score = (setup_score * 0.25) + (bo_score * 0.25) - (stress_score * 0.20) + (edge_score * 0.15) + (breadth_score * 0.15)
-        
-        # Regime 판별
-        # Bull / Constructive / Neutral / Weakening / Risk Off
-        if health_score >= 70:
+        # Market Breadth 지표 계산 (50일/200일선 상회 비율, A/D 비율) — 건강 점수 기준점(Anchor)으로 선계산
+        total_active_stocks = session.query(StockMetadata).filter(StockMetadata.is_active == True).count() or 1
+        features_today = session.query(FeatureStore).filter(FeatureStore.base_date == t_date).all()
+        breadth_denom = len(features_today) or total_active_stocks or 1
+
+        above_ma50_cnt = sum(1 for f in features_today if f.close_price and f.ma50 and float(f.close_price) >= float(f.ma50))
+        above_ma200_cnt = sum(1 for f in features_today if f.close_price and f.ma200 and float(f.close_price) >= float(f.ma200))
+        positive_change_cnt = sum(1 for f in features_today if f.change_pct and float(f.change_pct) > 0)
+
+        ratio_ma50 = (above_ma50_cnt / breadth_denom) * 100.0
+        ratio_ma200 = (above_ma200_cnt / breadth_denom) * 100.0
+        ad_ratio = (positive_change_cnt / len(features_today) * 100.0) if features_today else 50.0
+
+        market_breadth = {
+            "above_ma50_pct": round(ratio_ma50, 1),
+            "above_ma200_pct": round(ratio_ma200, 1),
+            "ad_ratio_pct": round(ad_ratio, 1),
+            "total_universe": total_active_stocks,
+            "feature_count": len(features_today),
+        }
+
+        # 6. 최종 종합 건강 점수 (Market Health Score, 0~100 정규화 가중합 = 1.00)
+        breadth_composite = min(100.0, max(0.0, (ratio_ma50 * 0.45) + (ratio_ma200 * 0.35) + (ad_ratio * 0.20)))
+        stress_health = max(0.0, min(100.0, 100.0 - stress_score))
+        health_score = round(
+            (breadth_composite * 0.35)
+            + (setup_score * 0.20)
+            + (bo_score * 0.20)
+            + (stress_health * 0.15)
+            + (edge_score * 0.10),
+            2,
+        )
+        market_breadth["breadth_composite"] = round(breadth_composite, 1)
+
+        # Regime 판별 (v1.3 보정 임계값 + 공격형 스윙 운용 매트릭스)
+        if health_score >= 65:
             regime = "Bull"
-            max_pos = 20.0
+            max_pos = 25.0
             new_entries = 5
-            cash = 10.0 # Exposure 80~100%
-            risk_b = 1.0
-            sector_w = 70.0
-            indiv_w = 30.0
-        elif health_score >= 55:
+            cash = 10.0  # Exposure 80~100%
+            risk_b = 1.5
+            sector_w = 60.0
+            indiv_w = 40.0
+        elif health_score >= 52:
             regime = "Constructive"
-            max_pos = 15.0
-            new_entries = 3
-            cash = 30.0 # Exposure 60~80%
-            risk_b = 0.8
+            max_pos = 20.0
+            new_entries = 4
+            cash = 25.0  # Exposure 65~80%
+            risk_b = 1.5
             sector_w = 50.0
             indiv_w = 50.0
-        elif health_score >= 40:
+        elif health_score >= 42:
             regime = "Neutral"
-            max_pos = 10.0
+            max_pos = 15.0
             new_entries = 2
-            cash = 50.0 # Exposure 40~60%
-            risk_b = 0.6
-            sector_w = 50.0
-            iv_weight = 50.0
+            cash = 50.0  # Exposure 40~60%
+            risk_b = 1.0
             sector_w = 50.0
             indiv_w = 50.0
-        elif health_score >= 25:
+        elif health_score >= 30:
             regime = "Weakening"
-            max_pos = 5.0
+            max_pos = 12.0
             new_entries = 1
-            cash = 70.0 # Exposure 20~40%
-            risk_b = 0.4
-            sector_w = 30.0
-            indiv_w = 70.0
+            cash = 70.0  # Exposure 20~40%
+            risk_b = 0.75
+            sector_w = 35.0
+            indiv_w = 65.0
         else:
             regime = "Risk Off"
-            max_pos = 0.0  # 매매 전면 중단!
-            new_entries = 0
-            cash = 90.0 # Exposure 0~20%
-            risk_b = 0.0
+            max_pos = 10.0  # 초엄격 S등급 스카우트 1슬롯만 허용 (미충족 시 0건 관망)
+            new_entries = 1
+            cash = 90.0  # Exposure 0~10%
+            risk_b = 0.75
             sector_w = 30.0
             indiv_w = 70.0
 
         # Self Learning (5일 전 데이터와 비교)
-        # 5일 전 계산 기록 조회
         prev_health = (
             session.query(MarketHealthHistory)
             .filter(MarketHealthHistory.base_date == prev_5d_date)
             .first()
         )
-        
-        # 5대 질문 자동 응답 생성
+
         self_learning = {}
         if prev_health:
             self_learning["setups_increasing"] = setup_score > float(prev_health.setup_density_score)
@@ -607,14 +632,13 @@ class MarketHealthEngine:
             self_learning["stops_increasing"] = stress_score > float(prev_health.strategy_stress_score)
             self_learning["leaders_expanding"] = breadth_score > float(prev_health.leadership_breadth_score)
             self_learning["edge_improving"] = edge_score > float(prev_health.edge_confidence_score)
-            
-            # 동적 파라미터 미세 튜닝 (Edge 개선 및 셋업 증가 시 버짓 상향)
+
             if self_learning["edge_improving"] and self_learning["setups_increasing"]:
-                risk_b = min(1.5, risk_b + 0.2)
-                new_entries = min(8, new_entries + 1)
-            elif self_learning["stops_increasing"] or not self_learning["edge_improving"]:
-                risk_b = max(0.0, risk_b - 0.2)
-                new_entries = max(0, new_entries - 1)
+                risk_b = min(2.0, risk_b + 0.25)
+                new_entries = min(5, new_entries + 1)
+            elif self_learning["stops_increasing"] and not self_learning["edge_improving"]:
+                risk_b = max(0.5, risk_b - 0.25)
+                new_entries = max(1 if regime != "Risk Off" else 0, new_entries - 1)
         else:
             self_learning["setups_increasing"] = True
             self_learning["breakouts_improving"] = True
@@ -622,40 +646,21 @@ class MarketHealthEngine:
             self_learning["leaders_expanding"] = True
             self_learning["edge_improving"] = True
 
-        # Market Breadth 지표 계산 (50일/200일선 상회 비율, A/D 비율)
-        total_active_stocks = session.query(StockMetadata).filter(StockMetadata.is_active == True).count() or 1
-        features_today = session.query(FeatureStore).filter(FeatureStore.base_date == t_date).all()
-        
-        above_ma50_cnt = sum(1 for f in features_today if f.close_price and f.ma50 and float(f.close_price) >= float(f.ma50))
-        above_ma200_cnt = sum(1 for f in features_today if f.close_price and f.ma200 and float(f.close_price) >= float(f.ma200))
-        positive_change_cnt = sum(1 for f in features_today if f.change_pct and float(f.change_pct) > 0)
-        
-        ratio_ma50 = (above_ma50_cnt / total_active_stocks) * 100.0
-        ratio_ma200 = (above_ma200_cnt / total_active_stocks) * 100.0
-        ad_ratio = (positive_change_cnt / len(features_today) * 100.0) if features_today else 50.0
-
-        market_breadth = {
-            "above_ma50_pct": round(ratio_ma50, 1),
-            "above_ma200_pct": round(ratio_ma200, 1),
-            "ad_ratio_pct": round(ad_ratio, 1),
-            "total_universe": total_active_stocks
-        }
-
         # Mira 스타일 AI Market Briefing 문구 생성
         briefing_text = (
             f"현재 시장은 {regime} 국면(종합 건강 점수: {health_score:.1f}점)입니다. "
             f"주요 200일 이평선 상회 종목 비중은 {ratio_ma200:.1f}%, 50일선 상회 비중은 {ratio_ma50:.1f}%를 기록하고 있습니다. "
         )
         if regime == "Bull":
-            briefing_text += "주도주 온기가 시장 전반으로 확산되는 상방 트렌드 구간입니다. 최대 포지션 20% 및 적극적인 셋업 매수가 권장됩니다."
+            briefing_text += "주도주 온기가 시장 전반으로 확산되는 상방 트렌드 구간입니다. 최대 5종목·비중 25%·리스크 1.5~2.0%로 적극 대응 가능합니다."
         elif regime == "Constructive":
-            briefing_text += "건전한 상승 분위기가 지속되고 있습니다. 리더십 종목에 집중하며 현금 비중 30% 내외로 안정적으로 포지션을 조율하세요."
+            briefing_text += "건전한 상승 분위기가 지속되고 있습니다. 최대 4종목·비중 20% 기준으로 주도 업종 중심 선별 매수를 권장합니다."
         elif regime == "Neutral":
-            briefing_text += "시장 지표가 혼조세를 보이고 있습니다. 리스크 버짓 0.6% 수준을 유지하며 확인 매수 위주로 대응하는 것이 좋습니다."
+            briefing_text += "시장 지표가 혼조세를 보이고 있습니다. 최대 2종목·리스크 1.0% 수준으로 확인된 A/S등급 종목만 보수적으로 접근하세요."
         elif regime == "Weakening":
-            briefing_text += "기술적 모멘텀이 약화되고 있습니다. 현금 비중을 70% 이상으로 높이고 분할 진입으로 소극적 대응이 필요합니다."
+            briefing_text += "기술적 모멘텀이 약화되고 있습니다. 현금 비중을 70% 이상 유지하고 최상위 S등급 1종목 이내로 방어적 대응하세요."
         else:
-            briefing_text += "경고: 시스템 관측 지표가 크게 악화된 Risk Off 상태입니다. 모든 신규 매매 진입을 보류하고 자산을 보존하십시오."
+            briefing_text += "경고: 시장 체력이 크게 위축된 Risk Off 국면입니다. 초엄격 조건(S등급·RS90+·실수급+)의 스카우트 1건 외에는 현금 관망을 유지하세요."
 
         # 세부 지표 데이터 구조 통합
         details = {
@@ -670,7 +675,7 @@ class MarketHealthEngine:
             "group_action": group_details,
             "self_learning": self_learning,
             "halt_trading": regime == "Risk Off",
-            "halt_message": "🚨 [위험] 시스템 관측 데이터 기준 Risk Off 국면입니다. 모든 신규 매매 진입을 중단하십시오." if regime == "Risk Off" else "✅ [정상] 매매 가능 상태입니다."
+            "halt_message": "🚨 [방어] Risk Off 국면입니다. 초엄격 S등급 스카우트 1건 외에는 현금 관망을 유지하십시오." if regime == "Risk Off" else "✅ [정상] 매매 가능 상태입니다."
         }
 
         # 결과 데이터베이스 레코드 빌드
@@ -713,23 +718,36 @@ class MarketHealthEngine:
         features = session.query(FeatureStore).filter(FeatureStore.base_date == target_date).all()
         leaders = [f for f in features if f.rs_score and f.rs_score >= 80.0]
         
-        # 기관/외인 수급 강도 분석
-        total_inst_buy = 0.0
-        total_foreign_buy = 0.0
-        leader_count = len(leaders)
-
-        for l in leaders:
-            # 수급 데이터 (최근 5일 평균 수급)
-            sub_flows = (
-                session.query(DailyOHLCV)
-                .filter(and_(DailyOHLCV.ticker == l.ticker, DailyOHLCV.trade_date <= target_date))
-                .order_by(DailyOHLCV.trade_date.desc())
-                .limit(5)
+        # 기관/외인 수급 강도 분석 (최근 5거래일 InvestorFlow 집계)
+        total_inst_buy = 0
+        total_foreign_buy = 0
+        has_flow_data = False
+        leader_tickers = [l.ticker for l in leaders[:30]]
+        if leader_tickers:
+            flow_rows = (
+                session.query(InvestorFlow)
+                .filter(
+                    and_(
+                        InvestorFlow.ticker.in_(leader_tickers),
+                        InvestorFlow.trade_date <= target_date,
+                        InvestorFlow.trade_date >= target_date - timedelta(days=10),
+                    )
+                )
+                .order_by(InvestorFlow.trade_date.desc())
                 .all()
             )
-            # 기관/외인 거래량 비중 평균 확인 (단순 예시)
-            # 여기서는 FeatureStore의 rs_score를 통해 지수 대비 상승세 확인
-            pass
+            per_ticker_counts = {}
+            for fl in flow_rows:
+                cnt = per_ticker_counts.get(fl.ticker, 0)
+                if cnt >= 5:
+                    continue
+                per_ticker_counts[fl.ticker] = cnt + 1
+                inst_val = int(fl.institution_buy or 0)
+                for_val = int(fl.foreign_buy or 0)
+                if inst_val != 0 or for_val != 0:
+                    has_flow_data = True
+                total_inst_buy += inst_val
+                total_foreign_buy += for_val
 
         # 섹터 정보 조인하여 가설 부합도 체크
         sector_leaders = 0
@@ -785,6 +803,20 @@ class MarketHealthEngine:
         elif target_sector:
             bearish_evidences.append(f"타겟 섹터('{target_sector}') 내 주도주 비율이 {sector_ratio*100:.1f}%로 수급 지원 부족")
 
+        if has_flow_data:
+            if total_foreign_buy > 0 and total_inst_buy > 0:
+                bullish_evidences.append(
+                    f"주도주 5일 누적 쌍끌이 순매수 확인 (외국인 +{total_foreign_buy:,}주 · 기관 +{total_inst_buy:,}주)"
+                )
+            elif total_foreign_buy > 0 or total_inst_buy > 0:
+                bullish_evidences.append(
+                    f"주도주 5일 수급 유입 (외국인 {total_foreign_buy:+,}주 · 기관 {total_inst_buy:+,}주)"
+                )
+            else:
+                bearish_evidences.append(
+                    f"주도주 최근 5일 외인·기관 동반 순매도 (외국인 {total_foreign_buy:+,}주 · 기관 {total_inst_buy:+,}주)"
+                )
+
         if valid:
             bullish_evidences.append("시장 내부 지표(Price, Volume, RS)와 거시 가설의 방향성 완전 일치")
         else:
@@ -801,6 +833,8 @@ class MarketHealthEngine:
             "metrics": {
                 "total_rs_leaders": len(leaders),
                 "sector_leader_ratio": sector_ratio * 100.0 if target_sector else 0.0,
-                "leader_expansion": expansion
+                "leader_expansion": expansion,
+                "leader_foreign_buy_5d": int(total_foreign_buy),
+                "leader_inst_buy_5d": int(total_inst_buy),
             }
         }

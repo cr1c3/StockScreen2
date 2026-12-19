@@ -123,13 +123,13 @@ def update_thesis_stage_endpoint(thesis_id: str, req: ThesisUpdateStageRequest):
     """
     thesis = thesis_manager._theses.get(thesis_id)
     if not thesis:
-        raise HTTPException(status_code=440, detail="Thesis not found")
+        raise HTTPException(status_code=404, detail="Thesis not found")
     try:
         new_stage_enum = ThesisStage(req.new_stage)
         res = thesis.update_stage(new_stage_enum, req.reason)
         return res
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid stage: {req.new_stage}")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ==========================================

@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Numeric, Date, DateTime, ForeignKey, func
+from sqlalchemy import Boolean, Column, String, Numeric, Date, DateTime, ForeignKey, func
 from sqlalchemy.types import TypeDecorator, CHAR
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base
@@ -82,5 +82,10 @@ class PortfolioState(Base):
     target_weight = Column(Numeric(5, 2), nullable=False, default=0.0)
     actual_weight = Column(Numeric(5, 2), nullable=False, default=0.0)
     stop_loss = Column(Numeric(12, 2), nullable=True)
+    entry_date = Column(Date, nullable=True)
+    initial_quantity = Column(Numeric(12, 2), nullable=True)
+    partial_taken = Column(Boolean, nullable=False, default=False)
+    first_target = Column(Numeric(12, 2), nullable=True)
+    sector = Column(String(100), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

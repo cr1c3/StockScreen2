@@ -1,5 +1,7 @@
 from typing import Dict, Any
 
+from app.core_bridge import HAS_RUST_CORE, aios_core
+
 class PortfolioEngine:
     def __init__(self, default_risk_pct: float = 1.0, default_atr_multiplier: float = 2.0, max_allocation_pct: float = 20.0):
         """
@@ -28,6 +30,21 @@ class PortfolioEngine:
         risk_pct = risk_pct if risk_pct is not None else self.default_risk_pct
         atr_multiplier = atr_multiplier if atr_multiplier is not None else self.default_atr_multiplier
 
+        if HAS_RUST_CORE:
+            return dict(
+                aios_core.calculate_position_sizing(
+                    float(total_capital),
+                    float(entry_price),
+                    float(atr),
+                    float(risk_pct),
+                    float(atr_multiplier),
+                    float(self.max_allocation_pct),
+                )
+            )
+
+        if total_capital <= 0 or entry_price <= 0 or risk_pct <= 0 or self.max_allocation_pct <= 0:
+            raise ValueError("total_capital, entry_price, risk_pct, max_allocation_pct must be > 0")
+
         # 1. 단일 매매 허용 손실 금액 (Risk Amount)
         allowed_risk_amount = total_capital * (risk_pct / 100.0)
 
@@ -37,6 +54,7 @@ class PortfolioEngine:
         # 만약 ATR이 0 이하이거나 비정상적일 경우 기본 10% 손절 범위로 우회 가드
         if stop_distance <= 0:
             stop_distance = entry_price * 0.10
+        stop_distance = min(stop_distance, entry_price * 0.99)
 
         # 3. 매수 수량 (Shares to Buy) = 허용 손실 금액 / 손절 범위
         shares = allowed_risk_amount / stop_distance

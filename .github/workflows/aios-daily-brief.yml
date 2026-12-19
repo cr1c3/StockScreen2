@@ -1,0 +1,94 @@
+name: AIOS Daily Cloud Briefing (Pattern A)
+
+on:
+  schedule:
+    # Mon-Fri 16:10 KST (07:10 UTC)
+    - cron: '10 7 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      capital:
+        description: '운용 자금 (원)'
+        required: false
+        default: '100000000'
+      update_market:
+        description: '최신 시세 및 피처 증분 갱신 실행'
+        type: boolean
+        default: true
+      push_db:
+        description: '갱신된 DB 스냅샷을 Google Drive에 백업 업로드'
+        type: boolean
+        default: true
+      with_gemini:
+        description: 'GEMINI_API_KEY로 AI 보조 코멘트 포함'
+        type: boolean
+        default: true
+
+jobs:
+  daily-brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: adaptive_investment_os/backend/requirements.txt
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: adaptive_investment_os/rust_core
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r adaptive_investment_os/backend/requirements.txt
+
+      - name: Build and install aios_core Rust extension
+        working-directory: adaptive_investment_os/rust_core
+        run: |
+          maturin build --release -i $(which python)
+          pip install --force-reinstall --no-deps target/wheels/aios_core-*.whl
+          python -c "import aios_core; print('aios_core:', aios_core.version())"
+
+      - name: Run AIOS daily briefing & sync to Google Drive
+        working-directory: adaptive_investment_os/backend
+        env:
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: |
+          CAPITAL="${{ github.event.inputs.capital || '100000000' }}"
+          FLAGS="--capital ${CAPITAL} --sync-drive --transport api --pull-db --sync-flow"
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.update_market }}" = "true" ]; then
+            FLAGS="${FLAGS} --update-market"
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.push_db }}" = "true" ]; then
+            FLAGS="${FLAGS} --push-db"
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.with_gemini }}" = "true" ]; then
+            FLAGS="${FLAGS} --with-gemini"
+          fi
+          PYTHONPATH=. python scripts/run_cloud_daily_brief.py ${FLAGS}
+
+      - name: Upload briefing artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aios-daily-brief-${{ github.run_id }}
+          retention-days: 14
+          path: |
+            adaptive_investment_os/backend/cloud_output/AIOS_TODAY_BRIEF.md
+            adaptive_investment_os/backend/cloud_output/AIOS_TODAY_REPORT.html

@@ -1,0 +1,185 @@
+from datetime import date, timedelta
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.core_bridge import HAS_RUST_CORE, aios_core
+from app.database import Base
+from app.main import app
+from app.models.stock import DailyOHLCV, StockMetadata
+from app.portfolio.market_health_engine import MarketHealthEngine
+from app.services import portfolio_tracker
+
+
+class TestAiosCoreV2:
+    def test_v2_version_and_risk_guards(self):
+        assert HAS_RUST_CORE is True
+        assert aios_core.version() == "0.2.0"
+
+        normal = aios_core.compute_drawdown_brake(1.5, 0, 1.5)
+        assert normal["mode"] == "normal" and normal["effective_risk_pct"] == 1.5
+
+        caution = aios_core.compute_drawdown_brake(6.0, 0, 1.5)
+        assert caution["mode"] == "caution" and caution["effective_risk_pct"] == 1.0
+
+        defensive = aios_core.compute_drawdown_brake(11.0, 0, 1.5)
+        assert defensive["mode"] == "defensive" and defensive["effective_risk_pct"] == 0.5
+        assert defensive["allow_risk_off_scout"] is False
+
+        cap_ok = aios_core.evaluate_sector_risk_cap(1.5, 1, 1.5, 3, 3.5)
+        assert cap_ok["allowed"] is True and cap_ok["allowed_risk_pct"] == 1.5
+
+        cap_clamped = aios_core.evaluate_sector_risk_cap(2.8, 2, 1.5, 3, 3.5)
+        assert cap_clamped["allowed"] is True and abs(cap_clamped["allowed_risk_pct"] - 0.7) < 1e-4
+
+        cap_blocked = aios_core.evaluate_sector_risk_cap(0.0, 3, 1.0, 3, 3.5)
+        assert cap_blocked["allowed"] is False
+
+    def test_simulate_backtest_v2_single_share_and_costs(self):
+        num_days = 6
+        dates = [f"2026-07-0{i}" for i in range(1, num_days + 1)]
+        # High-price stock where only 1 share fits inside budget -> must not split into 0 shares
+        prices = [
+            (1_000_000.0, 1_010_000.0, 990_000.0, 1_000_000.0),
+            (1_000_000.0, 1_120_000.0, 995_000.0, 1_110_000.0),
+            (1_110_000.0, 1_120_000.0, 1_050_000.0, 1_060_000.0),
+            (1_060_000.0, 1_070_000.0, 1_040_000.0, 1_050_000.0),
+            (1_050_000.0, 1_060_000.0, 1_030_000.0, 1_040_000.0),
+            (1_040_000.0, 1_050_000.0, 1_020_000.0, 1_030_000.0),
+        ]
+        ma10 = [None, None, 1_080_000.0, 1_080_000.0, 1_080_000.0, 1_080_000.0]
+        cands = [[(0, 1_000_000.0, 85.0, 6.0, True)]] + [[] for _ in range(num_days - 1)]
+
+        out = aios_core.simulate_backtest_v2(
+            dates,
+            ["EXPENSIVE"],
+            [0],
+            [True] * num_days,
+            ["Bull"] * num_days,
+            prices,
+            ma10,
+            cands,
+            5_000_000.0,
+            20,
+            30.0,
+            5.0,
+            10.0,
+            999.0,
+            0.5,
+            True,
+            True,
+            True,
+            True,
+            3,
+            3.5,
+            70.0,
+            72.0,
+            76.0,
+            80.0,
+        )
+        assert out["partial_tp_count"] == 1
+        assert out["total_trades"] == 1
+        assert out["trades"][0]["shares"] == 1
+        assert out["trades"][0]["exit_reason"] == "MA10 Trailing Exit"
+
+
+class TestPortfolioTrackerLifecycle:
+    @staticmethod
+    def _memory_db():
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(bind=engine)
+        return sessionmaker(bind=engine)()
+
+    def test_buy_partial_exit_and_close_updates_journal_and_risk(self):
+        db = self._memory_db()
+        try:
+            db.add(StockMetadata(ticker="005930", company_name="삼성전자", market="KOSPI", sector="반도체", is_active=True))
+            start = date(2026, 7, 1)
+            for i in range(15):
+                d = start + timedelta(days=i)
+                close = 70000 + (8000 if i == 14 else i * 300)
+                db.add(
+                    DailyOHLCV(
+                        ticker="005930",
+                        trade_date=d,
+                        open=close - 200,
+                        high=close + 500,
+                        low=close - 500,
+                        close=close,
+                        volume=1_000_000,
+                        value=close * 1_000_000,
+                    )
+                )
+            db.commit()
+
+            portfolio_tracker.record_buy(
+                db,
+                ticker="5930",
+                quantity=100,
+                entry_price=70000.0,
+                stop_loss=65800.0,
+                entry_date=date(2026, 7, 2),
+                total_capital=100_000_000.0,
+            )
+            ov1 = portfolio_tracker.get_portfolio_overview(db, 100_000_000.0, date(2026, 7, 15))
+            assert ov1["open_count"] == 1
+            assert ov1["sector_open_risk_pct"]["반도체"] > 0
+            assert any(a["code"] == "partial_tp_ready" for a in ov1["alerts"])
+
+            # Partial exit halves shares, raises stop to breakeven (+0.5%), zeroes open risk
+            px = portfolio_tracker.record_partial_exit(db, "005930", 77000.0, date(2026, 7, 15), 100_000_000.0)
+            assert px["sold_quantity"] == 50
+            assert px["remaining_quantity"] == 50
+            assert px["new_stop_loss"] == 70350.0
+
+            ov2 = portfolio_tracker.get_portfolio_overview(db, 100_000_000.0, date(2026, 7, 15))
+            assert ov2["total_open_risk_pct"] == 0.0
+            assert ov2["journal_stats"]["total_closed"] == 1
+
+            cl = portfolio_tracker.close_position(db, "005930", 76000.0, date(2026, 7, 16), 100_000_000.0, "MA10 exit")
+            assert cl["closed_quantity"] == 50
+            ov3 = portfolio_tracker.get_portfolio_overview(db, 100_000_000.0, date(2026, 7, 16))
+            assert ov3["open_count"] == 0
+            assert ov3["journal_stats"]["total_closed"] == 2
+        finally:
+            db.close()
+
+
+class TestDecisionEndpoints:
+    def setup_method(self):
+        self.client = TestClient(app)
+
+    def test_system_core_v2_and_decision_today(self):
+        core = self.client.get("/api/system/core")
+        assert core.status_code == 200
+        assert core.json()["version"] == "0.2.0"
+
+        asset = self.client.get("/static/js/decision_ui.js")
+        assert asset.status_code == 200
+
+        resp = self.client.get("/api/decision/today?capital=100000000&target_date=2026-07-20&sync_flow=false")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "market_signal" in data
+        assert "freshness" in data
+        assert "funnel_summary" in data
+        assert "recommendations" in data
+        assert "portfolio" in data
+        assert 0.0 <= data["market_signal"]["health_score"] <= 100.0
+
+        pos_resp = self.client.get("/api/decision/positions?capital=100000000")
+        assert pos_resp.status_code == 200
+
+    def test_recalibrated_market_health_formula(self):
+        from app.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            rec = MarketHealthEngine().run_market_health_check(db, date(2026, 7, 3))
+            assert rec is not None
+            assert isinstance(rec.details_json, dict)
+            assert "breadth_composite" in rec.details_json["market_breadth"]
+            assert 0.0 <= rec.details_json["health_score"] <= 100.0
+        finally:
+            db.close()

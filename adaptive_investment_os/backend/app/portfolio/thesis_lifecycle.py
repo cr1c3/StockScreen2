@@ -11,12 +11,44 @@ from enum import Enum
 from typing import Dict, Any, List, Optional
 from datetime import datetime
 
+from app.core_bridge import HAS_RUST_CORE, aios_core
+
 class ThesisStage(str, Enum):
     HYPOTHESIS = "Hypothesis"
     LEADING_INDICATORS = "Leading Indicators"
     CONFIRMATION = "Confirmation"
     POSITION_SCALING = "Position Scaling"
     INVALIDATION = "Invalidation"
+
+_ALLOWED_TRANSITIONS = {
+    ThesisStage.HYPOTHESIS: {ThesisStage.HYPOTHESIS, ThesisStage.LEADING_INDICATORS, ThesisStage.INVALIDATION},
+    ThesisStage.LEADING_INDICATORS: {
+        ThesisStage.HYPOTHESIS,
+        ThesisStage.LEADING_INDICATORS,
+        ThesisStage.CONFIRMATION,
+        ThesisStage.INVALIDATION,
+    },
+    ThesisStage.CONFIRMATION: {
+        ThesisStage.LEADING_INDICATORS,
+        ThesisStage.CONFIRMATION,
+        ThesisStage.POSITION_SCALING,
+        ThesisStage.INVALIDATION,
+    },
+    ThesisStage.POSITION_SCALING: {
+        ThesisStage.CONFIRMATION,
+        ThesisStage.POSITION_SCALING,
+        ThesisStage.INVALIDATION,
+    },
+    ThesisStage.INVALIDATION: {ThesisStage.INVALIDATION},
+}
+
+_STAGE_KELLY_SCALE = {
+    ThesisStage.HYPOTHESIS: 0.0,
+    ThesisStage.LEADING_INDICATORS: 0.25,
+    ThesisStage.CONFIRMATION: 0.50,
+    ThesisStage.POSITION_SCALING: 1.00,
+    ThesisStage.INVALIDATION: 0.00,
+}
 
 class InvestmentThesis:
     def __init__(self, thesis_id: str, ticker: str, title: str, core_hypothesis: str):
@@ -34,20 +66,16 @@ class InvestmentThesis:
 
     def update_stage(self, new_stage: ThesisStage, reason: str) -> Dict[str, Any]:
         old_stage = self.stage
+        if HAS_RUST_CORE:
+            kelly_scale = float(aios_core.validate_thesis_transition(old_stage.value, new_stage.value))
+        else:
+            if new_stage not in _ALLOWED_TRANSITIONS.get(old_stage, set()):
+                raise ValueError(f"Illegal thesis stage transition: '{old_stage.value}' -> '{new_stage.value}'")
+            kelly_scale = _STAGE_KELLY_SCALE[new_stage]
+
         self.stage = new_stage
+        self.current_kelly_scale = kelly_scale
         self.updated_at = datetime.now().isoformat()
-        
-        # Adjust Kelly Fraction scaling based on stage
-        if new_stage == ThesisStage.HYPOTHESIS:
-            self.current_kelly_scale = 0.0 # Watchlist / 0%
-        elif new_stage == ThesisStage.LEADING_INDICATORS:
-            self.current_kelly_scale = 0.25 # Quarter Kelly
-        elif new_stage == ThesisStage.CONFIRMATION:
-            self.current_kelly_scale = 0.50 # Half Kelly
-        elif new_stage == ThesisStage.POSITION_SCALING:
-            self.current_kelly_scale = 1.00 # Full Kelly
-        elif new_stage == ThesisStage.INVALIDATION:
-            self.current_kelly_scale = 0.00 # Automatic Exit / Liquidation
 
         return {
             "thesis_id": self.thesis_id,

@@ -38,6 +38,7 @@ class InvestorFlow(Base):
     institution_buy = Column(BigInteger, nullable=False, default=0)
     foreign_buy = Column(BigInteger, nullable=False, default=0)
     individual_buy = Column(BigInteger, nullable=False, default=0)
+    foreign_hold_ratio = Column(Numeric(6, 2), nullable=True)
 
     __table_args__ = (
         PrimaryKeyConstraint("ticker", "trade_date"),

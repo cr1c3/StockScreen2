@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from datetime import datetime
+from typing import List
 
 from app.database import get_db
 from app.portfolio.backtester import BacktestEngine
@@ -86,3 +87,48 @@ def run_compare_backtest(req: CompareRequest, db: Session = Depends(get_db)):
             results[rule] = {"error": str(e), "summary": {}}
             
     return results
+
+
+class SweepRequest(BaseModel):
+    rule_name: str
+    start_date: str
+    end_date: str
+    holding_days_list: List[int] = [5, 10, 15, 20]
+    stop_loss_scales: List[float] = [0.75, 1.0, 1.25]
+    target_scales: List[float] = [0.75, 1.0, 1.25]
+    capital: float = 100000000.0
+    is_fallback: bool = True
+
+
+@router.post("/sweep")
+def run_parameter_sweep(req: SweepRequest, db: Session = Depends(get_db)):
+    """
+    Rust Rayon 병렬 백테스트 엔진으로 다수 파라미터 조합을 동시 시뮬레이션해 순위표를 반환합니다.
+    """
+    if not req.holding_days_list or not req.stop_loss_scales or not req.target_scales:
+        raise HTTPException(status_code=400, detail="Parameter grid lists must be non-empty")
+
+    try:
+        start_date = datetime.strptime(req.start_date, "%Y-%m-%d").date()
+        end_date = datetime.strptime(req.end_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="start_date must be before or equal to end_date")
+
+    backtester = BacktestEngine()
+    try:
+        return backtester.sweep_parameters(
+            session=db,
+            rule_name=req.rule_name,
+            start_date=start_date,
+            end_date=end_date,
+            holding_days_list=req.holding_days_list,
+            stop_loss_scales=req.stop_loss_scales,
+            target_scales=req.target_scales,
+            capital=req.capital,
+            is_fallback=req.is_fallback,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Sweep execution failed: {e}")

@@ -5,13 +5,15 @@ from fastapi.staticfiles import StaticFiles
 import uvicorn
 import os
 
-from app.routers import screener, backtest, broker, narrative, vnext
-from app.database import engine, Base
+from app.core_bridge import get_core_status
+from app.routers import screener, backtest, broker, narrative, vnext, decision
+from app.database import engine, Base, ensure_schema_migrations
 import app.models.narrative # Create tables if not exist
 
-# Create tables
+# Create tables and apply lightweight idempotent migrations
 try:
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
 except Exception as e:
     print(f"⚠️ [DB Setup] Table creation warning: {e}")
 
@@ -36,11 +38,16 @@ app.include_router(backtest.router, prefix="/api")
 app.include_router(broker.router)
 app.include_router(narrative.router)
 app.include_router(vnext.router)
+app.include_router(decision.router)
 
 # Static directory path
 static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 os.makedirs(static_dir, exist_ok=True)
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+@app.get("/api/system/core")
+def get_system_core_status():
+    return get_core_status()
 
 @app.get("/")
 def serve_index():

@@ -10,6 +10,7 @@ from app.rule_engine.engine import RuleEngine
 from app.portfolio.engine import PortfolioEngine
 from app.agents.graph import AgentOrchestrator
 from app.models.feature import FeatureStore
+from app.services import chart_service
 
 router = APIRouter(prefix="/screener", tags=["Screener"])
 
@@ -36,19 +37,35 @@ class CandidateResponse(BaseModel):
 @router.get("/rules")
 def get_available_rules():
     """
-    사용 가능한 스크리닝 규칙 ID 목록을 반환합니다.
-    기존에는 메타데이터와 함께 dict 형태였지만, 테스트가 문자열 리스트를 기대하므로 ID 리스트만 반환합니다.
+    사용 가능한 스크리닝 규칙 ID 목록과 메타데이터를 반환합니다.
+    테스트 호환성을 위해 rules(문자열 ID 리스트)를 유지하고 rule_details를 함께 제공합니다.
     """
     import yaml
     rules_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rule_engine", "rules")
     try:
-        files = os.listdir(rules_dir)
+        files = sorted(os.listdir(rules_dir))
         rule_ids = []
+        rule_details = []
         for f in files:
             if f.endswith((".yaml", ".yml")):
                 rule_id = f.replace(".yaml", "").replace(".yml", "")
                 rule_ids.append(rule_id)
-        return {"rules": rule_ids}
+                meta_name = rule_id
+                meta_desc = ""
+                try:
+                    with open(os.path.join(rules_dir, f), "r", encoding="utf-8") as yf:
+                        parsed = yaml.safe_load(yf) or {}
+                        meta = parsed.get("metadata") or {}
+                        meta_name = meta.get("name") or rule_id
+                        meta_desc = meta.get("description") or ""
+                except Exception:
+                    pass
+                rule_details.append({
+                    "id": rule_id,
+                    "name": meta_name,
+                    "description": meta_desc,
+                })
+        return {"rules": rule_ids, "rule_details": rule_details}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to read rules directory: {e}")
 
@@ -156,64 +173,55 @@ def run_screening(req: ScreenRequest, db: Session = Depends(get_db)):
         "candidates": candidates
     }
 
+@router.get("/stocks/search")
+def search_stocks(
+    q: str = Query("", description="종목명 또는 티커 검색어"),
+    limit: int = Query(20, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    """종목명 또는 티커 자동완성 검색을 제공합니다."""
+    return {"items": chart_service.search_stocks(db, q, limit)}
+
+
 @router.get("/chart/{ticker}")
-def get_ticker_chart_data(ticker: str, target_date: str, db: Session = Depends(get_db)):
+def get_ticker_chart_data(
+    ticker: str,
+    target_date: Optional[str] = Query(None, description="기준일 (YYYY-MM-DD, 미지정 시 최신 영업일)"),
+    days: int = Query(360, ge=30, le=1500),
+    sync_flow: bool = Query(True, description="DB 수급이 누락/0값일 때 Naver 수급 자동 복구 여부"),
+    db: Session = Depends(get_db),
+):
     """
-    특정 종목의 기술적 지표 차트 데이터를 반환합니다. (최대 120영업일)
+    특정 종목의 OHLCV + 이동평균선 + 기술적 지표 + 실제 투자자 수급(외국인/기관/개인) 차트 데이터를 반환합니다.
     """
-    from app.models.stock import DailyOHLCV
-    from app.models.feature import FeatureStore
-    from sqlalchemy import and_
-    
+    t_date = None
+    if target_date:
+        try:
+            t_date = datetime.strptime(target_date, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
     try:
-        t_date = datetime.strptime(target_date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
-        
-    ohlcv_rows = db.query(DailyOHLCV).filter(
-        and_(
-            DailyOHLCV.ticker == ticker,
-            DailyOHLCV.trade_date <= t_date
+        return chart_service.get_stock_chart_payload(
+            db=db,
+            ticker=ticker,
+            target_date=t_date,
+            days=days,
+            sync_flow=sync_flow,
         )
-    ).order_by(DailyOHLCV.trade_date.desc()).limit(120).all()
-    
-    if not ohlcv_rows:
-        raise HTTPException(status_code=404, detail="No price data found for this ticker")
-        
-    ohlcv_rows.reverse()
-    dates = [row.trade_date for row in ohlcv_rows]
-    
-    feature_rows = db.query(FeatureStore).filter(
-        and_(
-            FeatureStore.ticker == ticker,
-            FeatureStore.base_date.in_(dates)
-        )
-    ).all()
-    
-    feat_map = {f.base_date: f for f in feature_rows}
-    
-    chart_points = []
-    for row in ohlcv_rows:
-        f = feat_map.get(row.trade_date)
-        chart_points.append({
-            "date": row.trade_date.strftime("%Y-%m-%d"),
-            "open": float(row.open),
-            "high": float(row.high),
-            "low": float(row.low),
-            "close": float(row.close),
-            "volume": int(row.volume),
-            "ma20": float(f.ma20) if f and f.ma20 else None,
-            "ma50": float(f.ma50) if f and f.ma50 else None,
-            "ma200": float(f.ma200) if f and f.ma200 else None,
-            "vcp_count": int(f.vcp_count) if f and f.vcp_count else 0,
-            "pivot_price": float(f.pivot_price) if f and f.pivot_price else None,
-            "volume_dryup": bool(f.volume_dryup) if f and f.volume_dryup else False
-        })
-        
-    return {
-        "ticker": ticker,
-        "points": chart_points
-    }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/chart/{ticker}/sync")
+def sync_ticker_chart_data(ticker: str, db: Session = Depends(get_db)):
+    """특정 종목의 최신 OHLCV 및 Naver 투자자 수급 데이터를 즉시 동기화하고 차트 페이로드를 반환합니다."""
+    try:
+        return chart_service.sync_ticker_latest_data(db=db, ticker=ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to sync ticker data: {e}")
 
 class MacroValidationRequest(BaseModel):
     target_date: str
