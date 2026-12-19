@@ -459,13 +459,15 @@ def render_brief_markdown(brief: Dict[str, Any], gemini_note: Optional[str] = No
                 )
             lines.append("")
 
+    next_section = 4
     if gemini_note:
-        lines.extend(["---", "", "## 4. Gemini AI 보조 코멘트", "", gemini_note, ""])
+        lines.extend(["---", "", f"## {next_section}. Gemini AI 보조 코멘트", "", gemini_note, ""])
+        next_section += 1
 
     lines.extend([
         "---",
         "",
-        "## 5. 제미나이 앱에서 바로 물어볼 질문",
+        f"## {next_section}. 제미나이 앱에서 바로 물어볼 질문",
         "",
         "1. `구글 드라이브의 AIOS_TODAY_BRIEF.md를 읽고 오늘 내가 실행해야 할 행동만 3줄로 정리해줘.`",
         "2. `오늘 브리핑의 상위 종목(또는 관찰 후보 1~2위)의 최신 뉴스·실적·리스크 요인을 웹에서 확인해서 요약해줘.`",

@@ -144,8 +144,13 @@ class TestCloudBriefing:
             md = cloud_briefing.render_brief_markdown(sample_brief, gemini_note="테스트 코멘트")
             assert "AIOS 일일 스윙 브리핑" in md
             assert "삼성전자 (005930)" in md
-            assert "제미나이 앱에서 바로 물어볼 질문" in md
+            assert "## 4. Gemini AI 보조 코멘트" in md
+            assert "## 5. 제미나이 앱에서 바로 물어볼 질문" in md
             assert "테스트 코멘트" in md
+
+            md_no_gemini = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
+            assert "## 4. 제미나이 앱에서 바로 물어볼 질문" in md_no_gemini
+            assert "## 5." not in md_no_gemini
 
             html_doc = cloud_briefing.render_brief_html(sample_brief, chart_png_map={"005930": png_path}, gemini_note="테스트 코멘트")
             assert "data:image/png;base64," in html_doc
