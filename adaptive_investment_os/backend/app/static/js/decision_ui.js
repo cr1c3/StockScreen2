@@ -214,7 +214,20 @@
     if (hl) hl.textContent = sig.headline || "";
 
     const gd = document.getElementById("dec-signal-guidance");
-    if (gd) gd.textContent = sig.guidance || "";
+    if (gd) {
+      let extra = "";
+      const idx = sig.index_trend || {};
+      if (idx.available) {
+        const parts = [];
+        if (idx.kospi) parts.push(`KOSPI MA200 ${idx.kospi.dist_ma200_pct > 0 ? "+" : ""}${idx.kospi.dist_ma200_pct}%`);
+        if (idx.kosdaq) parts.push(`KOSDAQ MA200 ${idx.kosdaq.dist_ma200_pct > 0 ? "+" : ""}${idx.kosdaq.dist_ma200_pct}%`);
+        if (parts.length) extra += ` · ${parts.join(" · ")}`;
+      }
+      if (sig.regime_capped && sig.regime_cap_reason) {
+        extra += ` | ${sig.regime_cap_reason}`;
+      }
+      gd.textContent = (sig.guidance || "") + extra;
+    }
 
     const metaEl = document.getElementById("dec-signal-meta");
     if (metaEl) {
@@ -223,7 +236,7 @@
         <div class="dec-meta-item"><span>건강 점수</span><strong>${esc(sig.health_score ?? "--")}점</strong></div>
         <div class="dec-meta-item"><span>국면</span><strong>${esc(sig.regime || "--")}</strong></div>
         <div class="dec-meta-item"><span>남은 슬롯</span><strong>${esc(sig.open_slots_remaining ?? 0)} / ${esc(sig.max_slots ?? 0)}</strong></div>
-        <div class="dec-meta-item"><span>50일선 상회</span><strong>${esc(b.above_ma50_pct ?? "--")}%</strong></div>
+        <div class="dec-meta-item"><span>200일선 상회</span><strong>${esc(b.above_ma200_pct ?? "--")}%</strong></div>
       `;
     }
   }

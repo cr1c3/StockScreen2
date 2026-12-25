@@ -11,7 +11,7 @@ from app.database import Base
 from app.main import app
 from app.models.feature import FeatureStore
 from app.models.stock import DailyOHLCV, StockMetadata
-from app.portfolio.market_health_engine import MarketHealthEngine
+from app.portfolio.market_health_engine import MarketHealthEngine, apply_bear_market_regime_cap
 from app.services import decision_engine, portfolio_tracker
 
 
@@ -249,6 +249,114 @@ class TestDecisionEndpoints:
             assert rec is not None
             assert isinstance(rec.details_json, dict)
             assert "breadth_composite" in rec.details_json["market_breadth"]
+            assert "raw_regime" in rec.details_json
+            assert "regime_capped" in rec.details_json
+            assert "index_trend" in rec.details_json
             assert 0.0 <= rec.details_json["health_score"] <= 100.0
+        finally:
+            db.close()
+
+
+class TestMarketHealthV14Guards:
+    def test_bear_market_regime_cap_matrix(self):
+        bear_idx = {
+            "available": True,
+            "score": 18.0,
+            "kospi": {"above_ma50": False, "above_ma200": False, "dist_ma200_pct": -19.1, "dist_ma50_pct": -1.0},
+            "kosdaq": {"above_ma50": True, "above_ma200": False, "dist_ma200_pct": -18.3, "dist_ma50_pct": 2.8},
+        }
+        # Deep bear + failing breakout/PF -> Risk Off
+        reg, capped, reason = apply_bear_market_regime_cap(
+            raw_regime="Constructive",
+            ratio_ma50=51.5,
+            ratio_ma200=25.1,
+            index_trend=bear_idx,
+            breakout_failure_rate=71.0,
+            profit_factor=0.29,
+        )
+        assert reg == "Risk Off"
+        assert capped is True
+        assert reason is not None
+
+        # Deep bear without failing strategy -> capped at Weakening
+        reg2, capped2, _ = apply_bear_market_regime_cap(
+            raw_regime="Constructive",
+            ratio_ma50=51.5,
+            ratio_ma200=25.1,
+            index_trend=bear_idx,
+            breakout_failure_rate=40.0,
+            profit_factor=1.2,
+        )
+        assert reg2 == "Weakening"
+        assert capped2 is True
+
+        # Bear rally with both indices above MA50, breadth50 >= 55%, low failure rate -> Neutral cap
+        rally_idx = {
+            "available": True,
+            "score": 38.0,
+            "kospi": {"above_ma50": True, "above_ma200": False, "dist_ma200_pct": -6.0, "dist_ma50_pct": 2.0},
+            "kosdaq": {"above_ma50": True, "above_ma200": False, "dist_ma200_pct": -5.0, "dist_ma50_pct": 3.0},
+        }
+        reg3, capped3, _ = apply_bear_market_regime_cap(
+            raw_regime="Bull",
+            ratio_ma50=60.0,
+            ratio_ma200=28.0,
+            index_trend=rally_idx,
+            breakout_failure_rate=35.0,
+            profit_factor=1.3,
+        )
+        assert reg3 == "Neutral"
+        assert capped3 is True
+
+        # Healthy bull market -> uncapped
+        bull_idx = {
+            "available": True,
+            "score": 95.0,
+            "kospi": {"above_ma50": True, "above_ma200": True, "dist_ma200_pct": 12.0, "dist_ma50_pct": 4.0},
+            "kosdaq": {"above_ma50": True, "above_ma200": True, "dist_ma200_pct": 8.0, "dist_ma50_pct": 3.0},
+        }
+        reg4, capped4, reason4 = apply_bear_market_regime_cap(
+            raw_regime="Bull",
+            ratio_ma50=70.0,
+            ratio_ma200=62.0,
+            index_trend=bull_idx,
+            breakout_failure_rate=30.0,
+            profit_factor=1.8,
+        )
+        assert reg4 == "Bull"
+        assert capped4 is False
+        assert reason4 is None
+
+    def test_setup_density_ignores_bear_market_vcp_below_ma200(self):
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(bind=engine)
+        db = sessionmaker(bind=engine)()
+        try:
+            d = date(2026, 12, 24)
+            # 100 stocks below MA200 with vcp_count=2 should NOT saturate setup_score at 100
+            for i in range(100):
+                tkr = f"{i:06d}"
+                db.add(StockMetadata(ticker=tkr, company_name=f"종목{i}", market="KOSPI", sector="IT", is_active=True))
+                db.add(
+                    FeatureStore(
+                        base_date=d,
+                        ticker=tkr,
+                        close_price=9000.0,
+                        prev_close=9000.0,
+                        change_pct=0.0,
+                        volume=100_000,
+                        ma50=9500.0,
+                        ma200=12000.0,
+                        trend_stage=1,
+                        vcp_count=2,
+                        pivot_price=9100.0,
+                        volume_dryup=True,
+                    )
+                )
+            db.commit()
+            score, details = MarketHealthEngine().calculate_setup_density(db, d)
+            assert score == 0.0
+            assert details["vcp_active_count"] == 100
+            assert details["vcp_uptrend_count"] == 0
         finally:
             db.close()

@@ -1,6 +1,8 @@
 import json
-from datetime import datetime, timedelta
-from typing import Dict, Any, List, Tuple
+from datetime import date, datetime, timedelta
+from typing import Dict, Any, List, Optional, Tuple
+import xml.etree.ElementTree as ET
+import requests
 from sqlalchemy import select, and_, func, desc
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,118 @@ from app.models.portfolio import TradeJournal
 from app.models.market_health import MarketHealthHistory
 from app.portfolio.backtester import BacktestEngine
 from app.portfolio.engine import PortfolioEngine
+
+_INDEX_CACHE: Dict[str, List[Dict[str, Any]]] = {}
+_REGIME_RANK = {
+    "Risk Off": 0,
+    "Weakening": 1,
+    "Neutral": 2,
+    "Constructive": 3,
+    "Bull": 4,
+}
+
+
+def fetch_index_series(symbol: str, count: int = 1200, use_cache: bool = True) -> List[Dict[str, Any]]:
+    """Fetches daily KOSPI/KOSDAQ index closes from Naver fchart XML (immune to KRX block)."""
+    key = f"{symbol}:{count}"
+    if use_cache and key in _INDEX_CACHE:
+        return _INDEX_CACHE[key]
+    try:
+        url = f"https://fchart.stock.naver.com/sise.nhn?symbol={symbol}&timeframe=day&count={count}&requestType=0"
+        resp = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+        resp.raise_for_status()
+        root = ET.fromstring(resp.text)
+        series: List[Dict[str, Any]] = []
+        for el in root.findall(".//item"):
+            parts = el.attrib.get("data", "").split("|")
+            if len(parts) < 5 or parts[4] in ("", "null"):
+                continue
+            d = datetime.strptime(parts[0], "%Y%m%d").date()
+            series.append({"date": d, "close": float(parts[4])})
+        if use_cache and series:
+            _INDEX_CACHE[key] = series
+        return series
+    except Exception:
+        return []
+
+
+def _compute_index_point(series: List[Dict[str, Any]], target_date: date) -> Optional[Dict[str, Any]]:
+    if not series:
+        return None
+    upto = [pt for pt in series if pt["date"] <= target_date]
+    if len(upto) < 200:
+        return None
+    closes = [pt["close"] for pt in upto]
+    last_close = closes[-1]
+    ma50 = sum(closes[-50:]) / 50.0
+    ma200 = sum(closes[-200:]) / 200.0
+    dist_ma50_pct = ((last_close / ma50) - 1.0) * 100.0 if ma50 > 0 else 0.0
+    dist_ma200_pct = ((last_close / ma200) - 1.0) * 100.0 if ma200 > 0 else 0.0
+    above_ma50 = last_close >= ma50
+    above_ma200 = last_close >= ma200
+    golden_cross = ma50 >= ma200
+
+    ma200_pts = 45.0 if above_ma200 else max(0.0, 22.0 + dist_ma200_pct * 1.5)
+    ma50_pts = 35.0 if above_ma50 else max(0.0, 17.5 + dist_ma50_pct * 2.0)
+    trend_pts = 20.0 if (above_ma50 and above_ma200 and golden_cross) else (10.0 if above_ma200 else 0.0)
+    score = min(100.0, max(0.0, ma200_pts + ma50_pts + trend_pts))
+    return {
+        "as_of_date": upto[-1]["date"].isoformat(),
+        "close": round(last_close, 2),
+        "ma50": round(ma50, 2),
+        "ma200": round(ma200, 2),
+        "dist_ma50_pct": round(dist_ma50_pct, 2),
+        "dist_ma200_pct": round(dist_ma200_pct, 2),
+        "above_ma50": above_ma50,
+        "above_ma200": above_ma200,
+        "golden_cross": golden_cross,
+        "score": round(score, 2),
+    }
+
+
+def apply_bear_market_regime_cap(
+    raw_regime: str,
+    ratio_ma50: float,
+    ratio_ma200: float,
+    index_trend: Optional[Dict[str, Any]] = None,
+    breakout_failure_rate: Optional[float] = None,
+    profit_factor: Optional[float] = None,
+) -> Tuple[str, bool, Optional[str]]:
+    """
+    Caps regime downward only (never upgrades) during structural bear markets
+    so bear-market rallies cannot trigger Bull/Constructive allocations.
+    """
+    idx = index_trend or {}
+    kospi = idx.get("kospi")
+    kosdaq = idx.get("kosdaq")
+
+    both_below_200 = bool(kospi and kosdaq and not kospi["above_ma200"] and not kosdaq["above_ma200"])
+    deep_bear_index = bool(
+        kospi and kosdaq and kospi["dist_ma200_pct"] <= -10.0 and kosdaq["dist_ma200_pct"] <= -10.0
+    )
+    both_above_50 = bool(kospi and kosdaq and kospi["above_ma50"] and kosdaq["above_ma50"])
+    weak_breadth_200 = ratio_ma200 < 30.0
+    fail_rate = breakout_failure_rate if breakout_failure_rate is not None else 0.0
+    pf = profit_factor if profit_factor is not None else 1.0
+    strategy_failing = (fail_rate >= 55.0) or (pf < 0.8)
+
+    cap_regime: Optional[str] = None
+    reason: Optional[str] = None
+
+    if (deep_bear_index or (weak_breadth_200 and both_below_200)) and strategy_failing:
+        cap_regime = "Risk Off"
+        reason = "하락장 경보: 양 지수 200일선 하회(이격 -10% 이하 또는 200일선 상회 30% 미만)·돌파/전략 부진 → Risk Off 강등"
+    elif weak_breadth_200 or both_below_200:
+        if both_above_50 and ratio_ma50 >= 55.0 and fail_rate < 45.0:
+            cap_regime = "Neutral"
+            reason = "하락장 속 강한 반등 — 200일선 회복 전까지 최대 Neutral 제한"
+        else:
+            cap_regime = "Weakening"
+            reason = "장기 하락장(200일선 상회 30% 미만 또는 양 지수 200일선 하회) 속 단기 반등 — 최대 Weakening 제한"
+
+    if cap_regime is not None and _REGIME_RANK.get(raw_regime, 2) > _REGIME_RANK.get(cap_regime, 2):
+        return cap_regime, True, reason
+    return raw_regime, False, None
 
 class MarketHealthEngine:
     def __init__(self, lookback_days: int = 20, holding_days: int = 10):
@@ -47,6 +161,7 @@ class MarketHealthEngine:
         
         minervini_count = 0
         vcp_active_count = 0
+        vcp_uptrend_count = 0
         base_completion_count = 0
         breakout_ready_count = 0
 
@@ -55,37 +170,47 @@ class MarketHealthEngine:
             if f.trend_stage == 2:
                 minervini_count += 1
             
-            # 2. VCP Active (vcp_count > 0 또는 vcp_score > 0)
+            close_f = float(f.close_price) if f.close_price is not None else 0.0
+            in_uptrend = False
+            if f.ma200 is not None and float(f.ma200) > 0:
+                in_uptrend = close_f > float(f.ma200)
+            elif f.ma50 is not None and float(f.ma50) > 0:
+                in_uptrend = close_f > float(f.ma50)
+
+            # 2. VCP Active (장기 추세 상방 종목만 인정해 하락장 바닥 횡보주 거품 제거)
             if f.vcp_count and f.vcp_count > 0:
                 vcp_active_count += 1
-                
-                # 3. Base Completion (수축 횟수 2회 이상)
-                if f.vcp_count >= 2:
-                    base_completion_count += 1
-                
-                # 4. Breakout Ready (VCP 활성, pivot_price 대비 3% 이내 근접, volume_dryup 만족)
-                if f.pivot_price and f.close_price and f.volume_dryup:
-                    price_diff = abs(float(f.close_price) - float(f.pivot_price)) / float(f.close_price)
-                    if price_diff <= 0.03:
-                        breakout_ready_count += 1
+                if in_uptrend:
+                    vcp_uptrend_count += 1
+                    # 3. Base Completion (수축 횟수 2회 이상)
+                    if f.vcp_count >= 2:
+                        base_completion_count += 1
+                    # 4. Breakout Ready (VCP 활성, pivot_price 대비 3% 이내 근접, volume_dryup 만족)
+                    if f.pivot_price and close_f > 0 and f.volume_dryup:
+                        price_diff = abs(close_f - float(f.pivot_price)) / close_f
+                        if price_diff <= 0.03:
+                            breakout_ready_count += 1
 
         ratio_minervini = minervini_count / total_active
         ratio_vcp = vcp_active_count / total_active
+        ratio_vcp_uptrend = vcp_uptrend_count / total_active
         ratio_base = base_completion_count / total_active
         ratio_bo_ready = breakout_ready_count / total_active
 
-        # 가중합 산출
-        raw_score = (ratio_minervini * 20.0 + ratio_vcp * 30.0 + ratio_base * 40.0 + ratio_bo_ready * 60.0) * 100.0
+        # 이중 합산(vcp_active + base_completion) 제거 & 정상 스케일 보정
+        raw_score = (ratio_minervini * 450.0) + (ratio_vcp_uptrend * 250.0) + (ratio_bo_ready * 600.0)
         setup_density_score = min(100.0, max(0.0, raw_score))
 
         details = {
             "total_active_stocks": total_active,
             "minervini_trend_template_count": minervini_count,
             "vcp_active_count": vcp_active_count,
+            "vcp_uptrend_count": vcp_uptrend_count,
             "base_completion_count": base_completion_count,
             "breakout_ready_count": breakout_ready_count,
             "minervini_ratio": ratio_minervini,
             "vcp_ratio": ratio_vcp,
+            "vcp_uptrend_ratio": ratio_vcp_uptrend,
             "base_completion_ratio": ratio_base,
             "breakout_ready_ratio": ratio_bo_ready
         }
@@ -135,6 +260,9 @@ class MarketHealthEngine:
         reach_5 = 0
         reach_10 = 0
         reach_20 = 0
+        clean_5 = 0
+        clean_10 = 0
+        clean_20 = 0
         failures = 0
 
         for ticker, entry_date, entry_price in breakouts:
@@ -155,29 +283,53 @@ class MarketHealthEngine:
                 continue
 
             max_high = max(h for h, l in cached_sub)
-            min_low = min(l for h, l in cached_sub)
-
-            # 도달 여부
             is_5 = max_high >= entry_price * 1.05
             is_10 = max_high >= entry_price * 1.10
             is_20 = max_high >= entry_price * 1.20
-            
-            # 실패 여부: stop loss (5% 또는 ATR 2배) 하회 여부
-            is_fail = min_low <= entry_price * 0.95
+
+            stopped = False
+            hit_c5 = False
+            hit_c10 = False
+            hit_c20 = False
+            for h, l in cached_sub:
+                if not stopped and l <= entry_price * 0.95:
+                    stopped = True
+                if not stopped:
+                    if h >= entry_price * 1.05:
+                        hit_c5 = True
+                    if h >= entry_price * 1.10:
+                        hit_c10 = True
+                    if h >= entry_price * 1.20:
+                        hit_c20 = True
+
+            # 실패 여부: +10%에 도달하기 전에 -5% 손절에 먼저 걸림
+            is_fail = stopped and not hit_c10
 
             if is_5: reach_5 += 1
             if is_10: reach_10 += 1
             if is_20: reach_20 += 1
+            if hit_c5: clean_5 += 1
+            if hit_c10: clean_10 += 1
+            if hit_c20: clean_20 += 1
             if is_fail: failures += 1
 
         total_bo = len(breakouts)
         rate_5 = reach_5 / total_bo
         rate_10 = reach_10 / total_bo
         rate_20 = reach_20 / total_bo
+        clean_rate_5 = clean_5 / total_bo
+        clean_rate_10 = clean_10 / total_bo
+        clean_rate_20 = clean_20 / total_bo
         rate_fail = failures / total_bo
 
-        # Breakout Quality Score 산출
-        raw_score = 50.0 + (rate_5 * 30.0 + rate_10 * 30.0 + rate_20 * 20.0 - rate_fail * 30.0)
+        # 기본 +50점 거품 제거 — 손절(-5%) 전에 도달한 순수 성공률 기반 산출
+        raw_score = (
+            (clean_rate_5 * 35.0)
+            + (clean_rate_10 * 40.0)
+            + (clean_rate_20 * 25.0)
+            + ((1.0 - rate_fail) * 30.0)
+            - (rate_fail * 25.0)
+        )
         breakout_quality_score = min(100.0, max(0.0, raw_score))
 
         details = {
@@ -189,6 +341,9 @@ class MarketHealthEngine:
             "success_rate_5": rate_5 * 100.0,
             "success_rate_10": rate_10 * 100.0,
             "success_rate_20": rate_20 * 100.0,
+            "clean_success_rate_5": clean_rate_5 * 100.0,
+            "clean_success_rate_10": clean_rate_10 * 100.0,
+            "clean_success_rate_20": clean_rate_20 * 100.0,
             "failure_rate": rate_fail * 100.0
         }
 
@@ -508,6 +663,20 @@ class MarketHealthEngine:
             "top_3_sectors": top_sectors
         }, 0.0, 0.0 # weights는 regime 판별 후에 결정
 
+    def get_index_trend_snapshot(self, target_date: date, count: int = 1200) -> Dict[str, Any]:
+        """Returns KOSPI/KOSDAQ MA50/MA200 status and composite index trend score (0~100)."""
+        kospi = _compute_index_point(fetch_index_series("KOSPI", count=count), target_date)
+        kosdaq = _compute_index_point(fetch_index_series("KOSDAQ", count=count), target_date)
+        scores = [x["score"] for x in (kospi, kosdaq) if x is not None]
+        if not scores:
+            return {"available": False, "score": None, "kospi": None, "kosdaq": None}
+        return {
+            "available": True,
+            "score": round(sum(scores) / len(scores), 2),
+            "kospi": kospi,
+            "kosdaq": kosdaq,
+        }
+
     def run_market_health_check(self, session: Session, target_date) -> MarketHealthHistory:
         """
         당일의 모든 지표를 조율하고, 시장 Regime와 자금 관리를 계산하여 DB에 저장합니다.
@@ -563,60 +732,64 @@ class MarketHealthEngine:
             "feature_count": len(features_today),
         }
 
-        # 6. 최종 종합 건강 점수 (Market Health Score, 0~100 정규화 가중합 = 1.00)
-        breadth_composite = min(100.0, max(0.0, (ratio_ma50 * 0.45) + (ratio_ma200 * 0.35) + (ad_ratio * 0.20)))
+        # 6. 최종 종합 건강 점수 (v1.4: 지수 추세 + 장기 Breadth 앵커 + 거품 제거 Sub-score)
+        breadth_composite = min(100.0, max(0.0, (ratio_ma200 * 0.50) + (ratio_ma50 * 0.35) + (ad_ratio * 0.15)))
         stress_health = max(0.0, min(100.0, 100.0 - stress_score))
-        health_score = round(
-            (breadth_composite * 0.35)
-            + (setup_score * 0.20)
-            + (bo_score * 0.20)
-            + (stress_health * 0.15)
-            + (edge_score * 0.10),
-            2,
-        )
+        index_trend = self.get_index_trend_snapshot(t_date)
+        if index_trend["available"] and index_trend["score"] is not None:
+            health_score = round(
+                (index_trend["score"] * 0.25)
+                + (breadth_composite * 0.25)
+                + (setup_score * 0.15)
+                + (bo_score * 0.15)
+                + (stress_health * 0.10)
+                + (edge_score * 0.10),
+                2,
+            )
+        else:
+            health_score = round(
+                (breadth_composite * 0.40)
+                + (setup_score * 0.15)
+                + (bo_score * 0.15)
+                + (stress_health * 0.15)
+                + (edge_score * 0.15),
+                2,
+            )
         market_breadth["breadth_composite"] = round(breadth_composite, 1)
 
-        # Regime 판별 (v1.3 보정 임계값 + 공격형 스윙 운용 매트릭스)
+        # Raw Regime 판별 (v1.4 임계값)
         if health_score >= 65:
-            regime = "Bull"
-            max_pos = 25.0
-            new_entries = 5
-            cash = 10.0  # Exposure 80~100%
-            risk_b = 1.5
-            sector_w = 60.0
-            indiv_w = 40.0
+            raw_regime = "Bull"
         elif health_score >= 52:
-            regime = "Constructive"
-            max_pos = 20.0
-            new_entries = 4
-            cash = 25.0  # Exposure 65~80%
-            risk_b = 1.5
-            sector_w = 50.0
-            indiv_w = 50.0
+            raw_regime = "Constructive"
         elif health_score >= 42:
-            regime = "Neutral"
-            max_pos = 15.0
-            new_entries = 2
-            cash = 50.0  # Exposure 40~60%
-            risk_b = 1.0
-            sector_w = 50.0
-            indiv_w = 50.0
+            raw_regime = "Neutral"
         elif health_score >= 30:
-            regime = "Weakening"
-            max_pos = 12.0
-            new_entries = 1
-            cash = 70.0  # Exposure 20~40%
-            risk_b = 0.75
-            sector_w = 35.0
-            indiv_w = 65.0
+            raw_regime = "Weakening"
         else:
-            regime = "Risk Off"
-            max_pos = 10.0  # 초엄격 S등급 스카우트 1슬롯만 허용 (미충족 시 0건 관망)
-            new_entries = 1
-            cash = 90.0  # Exposure 0~10%
-            risk_b = 0.75
-            sector_w = 30.0
-            indiv_w = 70.0
+            raw_regime = "Risk Off"
+
+        # 구조적 하락장 상한 게이트 (Bear-Market Cap Gate)
+        regime, regime_capped, regime_cap_reason = apply_bear_market_regime_cap(
+            raw_regime=raw_regime,
+            ratio_ma50=ratio_ma50,
+            ratio_ma200=ratio_ma200,
+            index_trend=index_trend,
+            breakout_failure_rate=bo_details.get("failure_rate", 0.0),
+            profit_factor=edge_details.get("profit_factor", 1.0),
+        )
+
+        # 최종 국면 기준 운용 매트릭스 적용 (캡 적용 후)
+        if regime == "Bull":
+            max_pos, new_entries, cash, risk_b, sector_w, indiv_w = 25.0, 5, 10.0, 1.5, 60.0, 40.0
+        elif regime == "Constructive":
+            max_pos, new_entries, cash, risk_b, sector_w, indiv_w = 20.0, 4, 25.0, 1.5, 50.0, 50.0
+        elif regime == "Neutral":
+            max_pos, new_entries, cash, risk_b, sector_w, indiv_w = 15.0, 2, 50.0, 1.0, 50.0, 50.0
+        elif regime == "Weakening":
+            max_pos, new_entries, cash, risk_b, sector_w, indiv_w = 12.0, 1, 70.0, 0.75, 35.0, 65.0
+        else:
+            max_pos, new_entries, cash, risk_b, sector_w, indiv_w = 10.0, 1, 90.0, 0.75, 30.0, 70.0
 
         # Self Learning (5일 전 데이터와 비교)
         prev_health = (
@@ -665,6 +838,10 @@ class MarketHealthEngine:
         # 세부 지표 데이터 구조 통합
         details = {
             "health_score": health_score,
+            "raw_regime": raw_regime,
+            "regime_capped": regime_capped,
+            "regime_cap_reason": regime_cap_reason,
+            "index_trend": index_trend,
             "market_breadth": market_breadth,
             "ai_briefing": briefing_text,
             "setup_details": setup_details,

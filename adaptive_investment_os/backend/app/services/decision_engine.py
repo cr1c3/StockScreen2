@@ -22,7 +22,7 @@ from app.models.feature import FeatureStore
 from app.models.stock import DailyOHLCV, InvestorFlow, StockMetadata
 from app.pipeline.collector import Collector
 from app.portfolio.engine import PortfolioEngine
-from app.portfolio.market_health_engine import MarketHealthEngine
+from app.portfolio.market_health_engine import MarketHealthEngine, apply_bear_market_regime_cap
 from app.services.chart_service import _is_real_flow_row, _upsert_rows
 from app.services.portfolio_tracker import get_portfolio_overview
 
@@ -636,6 +636,10 @@ def get_daily_decision_brief(
         "freshness": freshness,
         "market_signal": {
             "regime": regime,
+            "raw_regime": health_details.get("raw_regime", regime),
+            "regime_capped": bool(health_details.get("regime_capped", False)),
+            "regime_cap_reason": health_details.get("regime_cap_reason"),
+            "index_trend": health_details.get("index_trend", {}),
             "health_score": round(float(health_details.get("health_score", 50.0)), 1),
             "market_breadth": health_details.get("market_breadth", {}),
             "traffic_light": regime_cfg["traffic_light"],
@@ -661,19 +665,37 @@ def get_daily_decision_brief(
     }
 
 
-def _recalibrate_regime_from_breadth(ratio_ma50: float, ratio_ma200: float, ad_ratio: float) -> str:
-    breadth_comp = min(100.0, max(0.0, ratio_ma50 * 0.45 + ratio_ma200 * 0.35 + ad_ratio * 0.20))
-    # Neutral prior for setup/breakout/stress/edge during fast historical replay
-    health = breadth_comp * 0.65 + 50.0 * 0.35
-    if health >= 62.0:
-        return "Bull"
-    if health >= 50.0:
-        return "Constructive"
-    if health >= 41.0:
-        return "Neutral"
-    if health >= 32.0:
-        return "Weakening"
-    return "Risk Off"
+def _recalibrate_regime_from_breadth(
+    ratio_ma50: float,
+    ratio_ma200: float,
+    ad_ratio: float,
+    index_trend: Optional[Dict[str, Any]] = None,
+) -> str:
+    breadth_comp = min(100.0, max(0.0, ratio_ma200 * 0.50 + ratio_ma50 * 0.35 + ad_ratio * 0.15))
+    idx_score = index_trend.get("score") if index_trend and index_trend.get("available") else None
+    if idx_score is not None:
+        health = idx_score * 0.35 + breadth_comp * 0.40 + 45.0 * 0.25
+    else:
+        health = breadth_comp * 0.65 + 45.0 * 0.35
+
+    if health >= 65.0:
+        raw_regime = "Bull"
+    elif health >= 52.0:
+        raw_regime = "Constructive"
+    elif health >= 42.0:
+        raw_regime = "Neutral"
+    elif health >= 30.0:
+        raw_regime = "Weakening"
+    else:
+        raw_regime = "Risk Off"
+
+    capped_regime, _, _ = apply_bear_market_regime_cap(
+        raw_regime=raw_regime,
+        ratio_ma50=ratio_ma50,
+        ratio_ma200=ratio_ma200,
+        index_trend=index_trend,
+    )
+    return capped_regime
 
 
 def run_walkforward_validation(db: Session, capital: float = 100_000_000.0) -> Dict[str, Any]:
@@ -746,6 +768,7 @@ def run_walkforward_validation(db: Session, capital: float = 100_000_000.0) -> D
     baseline_cands_by_day: List[List[Tuple[str, float, float, float, bool]]] = []
     v13_cands_by_day: List[List[Tuple[str, float, float, float, bool]]] = []
     used_tickers = set()
+    health_helper = MarketHealthEngine()
 
     for d in all_dates:
         rows = feats_by_day.get(d, [])
@@ -753,7 +776,13 @@ def run_walkforward_validation(db: Session, capital: float = 100_000_000.0) -> D
         above50 = sum(1 for r in rows if r[2] and r[5] and float(r[2]) >= float(r[5]))
         above200 = sum(1 for r in rows if r[2] and r[7] and float(r[2]) >= float(r[7]))
         pos_chg = sum(1 for r in rows if r[14] and float(r[14]) > 0)
-        reg = _recalibrate_regime_from_breadth(above50 / denom * 100.0, above200 / denom * 100.0, pos_chg / denom * 100.0)
+        idx_snap = health_helper.get_index_trend_snapshot(d)
+        reg = _recalibrate_regime_from_breadth(
+            above50 / denom * 100.0,
+            above200 / denom * 100.0,
+            pos_chg / denom * 100.0,
+            index_trend=idx_snap,
+        )
         regimes.append(reg)
 
         sec_rs_acc: Dict[str, List[float]] = {}

@@ -384,12 +384,27 @@ def render_brief_markdown(brief: Dict[str, Any], gemini_note: Optional[str] = No
         f"> - Breadth: 50일선 상회 `{breadth.get('above_ma50_pct', '-')}%` · 200일선 상회 `{breadth.get('above_ma200_pct', '-')}%` · A/D `{breadth.get('ad_ratio_pct', '-')}%`",
         f"> - 운영 가이드: {sig.get('guidance')}",
         f"> - 남은 진입 슬롯: **{sig.get('open_slots_remaining', 0)} / {sig.get('max_slots', 0)}**",
+    ]
+    idx_trend = sig.get("index_trend") or {}
+    if idx_trend.get("available"):
+        idx_parts = []
+        for label, key in (("KOSPI", "kospi"), ("KOSDAQ", "kosdaq")):
+            item = idx_trend.get(key)
+            if item:
+                idx_parts.append(
+                    f"{label} `{_fmt_num(item.get('close'))}` (MA50 `{item.get('dist_ma50_pct', 0):+.1f}%` · MA200 `{item.get('dist_ma200_pct', 0):+.1f}%`)"
+                )
+        if idx_parts:
+            lines.append(f"> - 지수 추세: {' / '.join(idx_parts)}")
+    if sig.get("regime_capped") and sig.get("regime_cap_reason"):
+        lines.append(f"> - 하락장 가드 적용: {sig.get('regime_cap_reason')} _(원시 `{sig.get('raw_regime')}` → `{sig.get('regime')}`)_")
+    lines.extend([
         "",
         "---",
         "",
         "## 2. 내 보유 종목 경고판 & 현황",
         "",
-    ]
+    ])
 
     if alerts:
         lines.append("### 우선 확인 경고")
@@ -567,6 +582,21 @@ def render_brief_html(
         if gemini_note
         else ""
     )
+    idx_trend = sig.get("index_trend") or {}
+    idx_html = ""
+    if idx_trend.get("available"):
+        parts = []
+        for label, key in (("KOSPI", "kospi"), ("KOSDAQ", "kosdaq")):
+            item = idx_trend.get(key)
+            if item:
+                parts.append(f"{label} {_fmt_num(item.get('close'))} (MA200 {item.get('dist_ma200_pct', 0):+.1f}%)")
+        if parts:
+            idx_html = f'<div class="muted" style="margin-top:4px;">지수 추세: {html.escape(" · ".join(parts))}</div>'
+    cap_html = (
+        f'<div class="caution" style="margin-top:8px;">하락장 가드 적용: {html.escape(str(sig.get("regime_cap_reason")))}</div>'
+        if sig.get("regime_capped") and sig.get("regime_cap_reason")
+        else ""
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="ko">
@@ -599,6 +629,8 @@ def render_brief_html(
     <div class="muted">AIOS v6.0 · 기준일 {html.escape(str(brief.get('effective_date')))} · 리스크 모드 {html.escape(str(sig.get('brake_mode')))} ({sig.get('effective_risk_pct')}%)</div>
     <h2 style="margin:6px 0;color:{accent};">{html.escape(str(sig.get('label')))} — {html.escape(str(sig.get('headline')))}</h2>
     <div class="muted">건강 점수 {sig.get('health_score')}점 · 국면 {html.escape(str(sig.get('regime')))} · 남은 슬롯 {sig.get('open_slots_remaining')}/{sig.get('max_slots')} · {html.escape(str(sig.get('guidance')))}</div>
+    {idx_html}
+    {cap_html}
   </div>
   {f'<div class="section"><h3>보유 종목 경고</h3>{alert_html}</div>' if alert_html else ''}
   <div class="section"><h3>오늘의 추천 TOP 액션</h3>{cards_html}</div>

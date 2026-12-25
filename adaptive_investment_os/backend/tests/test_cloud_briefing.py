@@ -158,6 +158,21 @@ class TestCloudBriefing:
                 md_kst = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
             assert "2026-12-25 18:51 KST" in md_kst
 
+            sample_brief["market_signal"]["raw_regime"] = "Constructive"
+            sample_brief["market_signal"]["regime"] = "Risk Off"
+            sample_brief["market_signal"]["regime_capped"] = True
+            sample_brief["market_signal"]["regime_cap_reason"] = "하락장 경보 테스트"
+            sample_brief["market_signal"]["index_trend"] = {
+                "available": True,
+                "score": 18.0,
+                "kospi": {"close": 5246.43, "dist_ma50_pct": -1.0, "dist_ma200_pct": -19.1},
+                "kosdaq": {"close": 737.23, "dist_ma50_pct": 2.8, "dist_ma200_pct": -18.3},
+            }
+            md_cap = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
+            assert "KOSPI" in md_cap and "-19.1%" in md_cap
+            assert "KOSDAQ" in md_cap and "-18.3%" in md_cap
+            assert "하락장 가드 적용" in md_cap
+
             html_doc = cloud_briefing.render_brief_html(sample_brief, chart_png_map={"005930": png_path}, gemini_note="테스트 코멘트")
             assert "data:image/png;base64," in html_doc
             assert "삼성전자" in html_doc
