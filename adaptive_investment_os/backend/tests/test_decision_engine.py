@@ -1,5 +1,7 @@
 from datetime import date, timedelta
+from unittest.mock import patch
 
+import pandas as pd
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -7,9 +9,10 @@ from sqlalchemy.orm import sessionmaker
 from app.core_bridge import HAS_RUST_CORE, aios_core
 from app.database import Base
 from app.main import app
+from app.models.feature import FeatureStore
 from app.models.stock import DailyOHLCV, StockMetadata
 from app.portfolio.market_health_engine import MarketHealthEngine
-from app.services import portfolio_tracker
+from app.services import decision_engine, portfolio_tracker
 
 
 class TestAiosCoreV2:
@@ -142,6 +145,72 @@ class TestPortfolioTrackerLifecycle:
             ov3 = portfolio_tracker.get_portfolio_overview(db, 100_000_000.0, date(2026, 7, 16))
             assert ov3["open_count"] == 0
             assert ov3["journal_stats"]["total_closed"] == 2
+        finally:
+            db.close()
+
+    def test_refresh_missing_features_handles_datetime64_ms(self):
+        db = self._memory_db()
+        try:
+            d0 = date(2026, 12, 18)
+            d1 = date(2026, 12, 24)
+            db.add(StockMetadata(ticker="005930", company_name="삼성전자", market="KOSPI", sector="반도체", is_active=True))
+            db.add(
+                FeatureStore(
+                    base_date=d0,
+                    ticker="005930",
+                    close_price=70000.0,
+                    prev_close=69500.0,
+                    change_pct=0.72,
+                    volume=1_000_000,
+                )
+            )
+            for d, px in ((d0, 70000.0), (d1, 71500.0)):
+                db.add(
+                    DailyOHLCV(
+                        ticker="005930",
+                        trade_date=d,
+                        open=px - 200,
+                        high=px + 300,
+                        low=px - 300,
+                        close=px,
+                        volume=1_000_000,
+                        value=int(px * 1_000_000),
+                    )
+                )
+            db.commit()
+
+            # Simulate Polars to_pandas() returning datetime64[ms] trade_date
+            fake_feat = pd.DataFrame([
+                {
+                    "ticker": "005930",
+                    "trade_date": pd.Timestamp("2026-12-18").as_unit("ms"),
+                    "close_price": 70000.0,
+                    "prev_close": 69500.0,
+                    "change_pct": 0.72,
+                    "volume": 1_000_000,
+                    "ma20": 69000.0,
+                },
+                {
+                    "ticker": "005930",
+                    "trade_date": pd.Timestamp("2026-12-24").as_unit("ms"),
+                    "close_price": 71500.0,
+                    "prev_close": 70000.0,
+                    "change_pct": 2.14,
+                    "volume": 1_000_000,
+                    "ma20": 69500.0,
+                },
+            ])
+            with patch("app.pipeline.calculator.Calculator.calculate_features", return_value=fake_feat):
+                res = decision_engine.refresh_missing_features(db, max_days=10)
+
+            assert res["status"] == "updated"
+            assert res["updated_days"] == 1
+            assert res["updated_rows"] == 1
+            assert res["freshness"]["feature_latest_date"] == "2026-12-24"
+            assert res["freshness"]["is_feature_stale"] is False
+            stored = db.query(FeatureStore).filter(FeatureStore.base_date == d1, FeatureStore.ticker == "005930").first()
+            assert stored is not None
+            assert float(stored.close_price) == 71500.0
         finally:
             db.close()
 

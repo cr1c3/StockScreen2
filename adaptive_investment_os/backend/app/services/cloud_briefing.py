@@ -8,7 +8,7 @@ Cloud Daily Briefing Service (Pattern A: GitHub Actions + Google Drive + Gemini 
 """
 import base64
 import csv
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 import html
 import os
 from pathlib import Path
@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.models.portfolio import PortfolioState, TradeJournal
 from app.services import chart_service, portfolio_tracker
+
+KST = timezone(timedelta(hours=9))
 
 PORTFOLIO_CSV_HEADERS = [
     "ticker",
@@ -49,13 +51,13 @@ def write_default_portfolio_csv(csv_path: Path) -> Path:
 def _parse_row_date(val: str) -> date:
     s = (val or "").strip()
     if not s:
-        return date.today()
+        return datetime.now(KST).date()
     for fmt in ("%Y-%m-%d", "%Y.%m.%d", "%Y/%m/%d", "%Y%m%d"):
         try:
             return datetime.strptime(s, fmt).date()
         except ValueError:
             continue
-    return date.today()
+    return datetime.now(KST).date()
 
 
 def sync_portfolio_csv_to_db(
@@ -366,7 +368,7 @@ def render_brief_markdown(brief: Dict[str, Any], gemini_note: Optional[str] = No
     lines: List[str] = [
         f"# AIOS 일일 스윙 브리핑 ({brief.get('effective_date')})",
         "",
-        f"- **생성 시각**: {datetime.now().strftime('%Y-%m-%d %H:%M')} KST",
+        f"- **생성 시각**: {datetime.now(KST).strftime('%Y-%m-%d %H:%M')} KST",
         f"- **데이터 상태**: {stale_note}",
         f"- **운용 자금**: {_fmt_num(brief.get('capital'))}원",
         f"- **리스크 모드**: `{sig.get('brake_mode', 'normal')}` (허용 리스크 `{sig.get('effective_risk_pct')}%`)",

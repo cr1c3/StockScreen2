@@ -10,7 +10,7 @@ Pipeline:
 - Stage 4: Plain-Korean 3-line reasons & 1-line caution
 """
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -965,14 +965,21 @@ def refresh_missing_features(db: Session, max_days: int = 120) -> Dict[str, Any]
         for r in ohlcv_rows
     ])
     df_feat = Calculator().calculate_features(df_ohlcv)
-    new_df = df_feat[df_feat["trade_date"].isin(set(target_dates))].copy()
+    if df_feat is None or df_feat.empty:
+        return {"status": "empty", "freshness": get_data_freshness(db), "updated_days": 0}
+
+    df_feat = df_feat.copy()
+    df_feat["trade_date"] = pd.to_datetime(df_feat["trade_date"]).dt.date
+    target_date_set = {d.date() if isinstance(d, datetime) else d for d in target_dates}
+    new_df = df_feat[df_feat["trade_date"].isin(target_date_set)].copy()
     if new_df.empty:
         return {"status": "empty", "freshness": get_data_freshness(db), "updated_days": 0}
 
     new_df = new_df.rename(columns={"trade_date": "base_date"})
     allowed_cols = {c.name for c in FeatureStore.__table__.columns}
     keep_cols = [c for c in new_df.columns if c in allowed_cols]
-    records = new_df[keep_cols].where(pd.notnull(new_df[keep_cols]), None).to_dict(orient="records")
+    clean_df = new_df[keep_cols].astype(object)
+    records = clean_df.where(pd.notnull(clean_df), None).to_dict(orient="records")
     _upsert_rows(db, FeatureStore, records, ["base_date", "ticker"])
 
     return {

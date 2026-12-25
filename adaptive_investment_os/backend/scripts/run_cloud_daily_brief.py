@@ -4,7 +4,7 @@ Generates Gemini-App-ready Markdown brief, self-contained HTML report, 3-pane PN
 and syncs bidirectionally with Google Drive (`AIOS_Briefings/`).
 """
 import argparse
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import gzip
 import json
 import os
@@ -24,6 +24,9 @@ from app.pipeline.collector import Collector
 from app.services import cloud_briefing, cloud_drive_sync, decision_engine
 
 
+KST = timezone(timedelta(hours=9))
+
+
 def _update_recent_ohlcv(db, lookback_days: int = 10) -> int:
     from sqlalchemy import desc, func
     from app.models.stock import StockMetadata
@@ -39,7 +42,7 @@ def _update_recent_ohlcv(db, lookback_days: int = 10) -> int:
     )
     if latest is None:
         latest = db.query(func.max(DailyOHLCV.trade_date)).scalar()
-    today = date.today()
+    today = datetime.now(KST).date()
     start_dt = (latest - timedelta(days=3)) if latest else (today - timedelta(days=lookback_days))
     if start_dt > today:
         return 0
@@ -126,9 +129,15 @@ def main() -> int:
         portfolio_sync_res = cloud_briefing.sync_portfolio_csv_to_db(db, portfolio_csv_local, total_capital=args.capital)
 
         # 2. Optional market delta & feature refresh
+        ohlcv_rows_upserted = None
+        feature_refresh_res = {"status": "skipped"}
         if args.update_market:
-            _update_recent_ohlcv(db, lookback_days=10)
-            decision_engine.refresh_missing_features(db, max_days=120)
+            ohlcv_rows_upserted = _update_recent_ohlcv(db, lookback_days=10)
+            feature_refresh_res = decision_engine.refresh_missing_features(db, max_days=120)
+            print(
+                f"🔄 [Market Refresh] ohlcv_upserted={ohlcv_rows_upserted} feature_refresh={json.dumps(feature_refresh_res, ensure_ascii=False)}",
+                file=sys.stderr,
+            )
 
         # 3. Compute daily decision brief
         brief = decision_engine.get_daily_decision_brief(
@@ -207,6 +216,8 @@ def main() -> int:
             "alerts_count": len(brief["portfolio"]["alerts"]),
             "charts_rendered": len(chart_png_map),
             "portfolio_sync": portfolio_sync_res,
+            "ohlcv_rows_upserted": ohlcv_rows_upserted,
+            "feature_refresh": feature_refresh_res,
             "gemini_used": bool(gemini_note),
             "drive": drive_result,
             "local_brief_md": str(brief_md_path),

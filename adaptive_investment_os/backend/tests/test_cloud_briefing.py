@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -151,6 +151,12 @@ class TestCloudBriefing:
             md_no_gemini = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
             assert "## 4. 제미나이 앱에서 바로 물어볼 질문" in md_no_gemini
             assert "## 5." not in md_no_gemini
+
+            fixed_utc = datetime(2026, 12, 25, 9, 51, tzinfo=timezone.utc)
+            with patch("app.services.cloud_briefing.datetime") as mock_dt:
+                mock_dt.now.side_effect = lambda tz=None: fixed_utc.astimezone(tz) if tz else fixed_utc.replace(tzinfo=None)
+                md_kst = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
+            assert "2026-12-25 18:51 KST" in md_kst
 
             html_doc = cloud_briefing.render_brief_html(sample_brief, chart_png_map={"005930": png_path}, gemini_note="테스트 코멘트")
             assert "data:image/png;base64," in html_doc
