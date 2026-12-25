@@ -24,11 +24,20 @@ def _parse_service_account_info(raw: str) -> Dict:
     return json.loads(base64.b64decode(s).decode("utf-8"))
 
 
+def is_storage_quota_error(exc: Exception) -> bool:
+    msg = str(exc)
+    return (
+        "storageQuotaExceeded" in msg
+        or "Service Accounts do not have storage quota" in msg
+    )
+
+
 class GDriveCLITransport:
     """Invokes bare `gdrive` CLI using --json output for deterministic parsing."""
 
     def __init__(self, cli_bin: str = "gdrive"):
         self.cli_bin = cli_bin
+        self.is_service_account = False
 
     def _run_raw(self, args: List[str], retries: int = 3, with_json: bool = True) -> str:
         cmd = [self.cli_bin] + args + (["--json"] if with_json else [])
@@ -94,7 +103,8 @@ class GDriveCLITransport:
         parent_id: str,
         remote_name: str,
         mime_type: Optional[str] = None,
-    ) -> str:
+        allow_create: bool = True,
+    ) -> Optional[str]:
         src = Path(local_path)
         tmp_dir = None
         upload_path = src
@@ -111,6 +121,8 @@ class GDriveCLITransport:
                     args.extend(["--mime-type", mime_type])
                 self._run_json(args)
                 return existing_id
+            if not allow_create:
+                return None
 
             args = ["mutate", "upload", str(upload_path), "--parent", parent_id]
             if mime_type:
@@ -170,6 +182,7 @@ class GoogleDriveAPITransport:
                 "Missing Drive credentials: set GDRIVE_SERVICE_ACCOUNT_JSON "
                 "or (GDRIVE_CLIENT_ID + GDRIVE_CLIENT_SECRET + GDRIVE_REFRESH_TOKEN)."
             )
+        self.is_service_account = bool(sa_raw)
         self.service = build("drive", "v3", credentials=creds, cache_discovery=False)
 
     def find_child(self, name: str, parent_id: Optional[str] = None, folder_only: bool = False) -> Optional[str]:
@@ -203,7 +216,8 @@ class GoogleDriveAPITransport:
         parent_id: str,
         remote_name: str,
         mime_type: Optional[str] = None,
-    ) -> str:
+        allow_create: bool = True,
+    ) -> Optional[str]:
         from googleapiclient.http import MediaFileUpload
 
         mtype = mime_type or mimetypes.guess_type(remote_name)[0] or "application/octet-stream"
@@ -216,6 +230,8 @@ class GoogleDriveAPITransport:
                 .execute()
             )
             return updated["id"]
+        if not allow_create:
+            return None
         meta = {"name": remote_name, "parents": [parent_id]}
         created = (
             self.service.files()

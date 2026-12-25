@@ -188,3 +188,27 @@ class TestCloudBriefing:
         assert file_id == "EXISTING_ID_123"
         assert any("update" in c and "EXISTING_ID_123" in c for c in calls)
         assert not any("upload" in c for c in calls)
+
+    def test_rolling_history_markdown_dedup_order_and_cap(self):
+        hist = ""
+        hist = cloud_briefing.update_rolling_history_markdown(hist, "2026-12-18", "# Brief 18", max_entries=3)
+        hist = cloud_briefing.update_rolling_history_markdown(hist, "2026-12-22", "# Brief 22", max_entries=3)
+        hist = cloud_briefing.update_rolling_history_markdown(hist, "2026-12-19", "# Brief 19", max_entries=3)
+        # Update existing date in place (deduplicate)
+        hist = cloud_briefing.update_rolling_history_markdown(hist, "2026-12-22", "# Brief 22 UPDATED", max_entries=3)
+        # Add 4th date -> oldest (2026-12-18) dropped
+        hist = cloud_briefing.update_rolling_history_markdown(hist, "2026-12-24", "# Brief 24", max_entries=3)
+
+        assert "AIOS_ENTRY_START:2026-12-24" in hist
+        assert "AIOS_ENTRY_START:2026-12-22" in hist
+        assert "AIOS_ENTRY_START:2026-12-19" in hist
+        assert "AIOS_ENTRY_START:2026-12-18" not in hist
+        assert hist.count("AIOS_ENTRY_START:2026-12-22") == 1
+        assert "# Brief 22 UPDATED" in hist
+        # Descending order
+        assert hist.index("2026-12-24") < hist.index("2026-12-22") < hist.index("2026-12-19")
+
+    def test_is_storage_quota_error(self):
+        assert cloud_drive_sync.is_storage_quota_error(RuntimeError("reason: storageQuotaExceeded")) is True
+        assert cloud_drive_sync.is_storage_quota_error(RuntimeError("Service Accounts do not have storage quota")) is True
+        assert cloud_drive_sync.is_storage_quota_error(RuntimeError("404 Not Found")) is False

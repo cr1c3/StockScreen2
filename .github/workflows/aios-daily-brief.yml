@@ -88,7 +88,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aios-daily-brief-${{ github.run_id }}
-          retention-days: 14
+          retention-days: 90
           path: |
             adaptive_investment_os/backend/cloud_output/AIOS_TODAY_BRIEF.md
             adaptive_investment_os/backend/cloud_output/AIOS_TODAY_REPORT.html
+            adaptive_investment_os/backend/cloud_output/charts/*.png

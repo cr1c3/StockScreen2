@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 import html
 import os
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -477,6 +478,35 @@ def render_brief_markdown(brief: Dict[str, Any], gemini_note: Optional[str] = No
         "",
     ])
     return "\n".join(lines)
+
+
+def update_rolling_history_markdown(
+    existing_text: str,
+    eff_date_str: str,
+    brief_md: str,
+    max_entries: int = 30,
+) -> str:
+    """Maintains a single rolling Markdown history file capped at the latest `max_entries` trading days."""
+    header = f"# AIOS 일일 브리핑 히스토리 (최근 {max_entries}거래일)"
+    entries: Dict[str, str] = {}
+    if existing_text:
+        pattern = re.compile(
+            r"<!-- AIOS_ENTRY_START:(\d{4}-\d{2}-\d{2}) -->\s*(.*?)\s*<!-- AIOS_ENTRY_END:\1 -->",
+            re.DOTALL,
+        )
+        for m in pattern.finditer(existing_text):
+            entries[m.group(1)] = m.group(2).strip()
+
+    entries[str(eff_date_str)] = (brief_md or "").strip()
+    sorted_dates = sorted(entries.keys(), reverse=True)[:max_entries]
+
+    blocks = [header, ""]
+    for d in sorted_dates:
+        blocks.append(f"<!-- AIOS_ENTRY_START:{d} -->")
+        blocks.append(entries[d])
+        blocks.append(f"<!-- AIOS_ENTRY_END:{d} -->")
+        blocks.append("")
+    return "\n".join(blocks).rstrip() + "\n"
 
 
 def render_brief_html(

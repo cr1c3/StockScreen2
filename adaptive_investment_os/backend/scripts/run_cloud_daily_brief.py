@@ -184,14 +184,15 @@ def main() -> int:
             encoding="utf-8",
         )
 
-        # 6. Upload artifacts to Google Drive (in-place update preserves URLs)
+        # 6. Upload artifacts to Google Drive (in-place updates first so Service Accounts never hit quota limits)
         drive_result: Dict[str, str] = {}
+        drive_warnings: list = []
         if args.sync_drive and transport and folders:
+            is_sa = bool(getattr(transport, "is_service_account", False))
+
+            # 6a. Core user-owned files (always updated in place)
             brief_id = transport.upsert_file(brief_md_path, folders["root"], "AIOS_TODAY_BRIEF.md", mime_type="text/markdown")
             report_id = transport.upsert_file(report_html_path, folders["root"], "AIOS_TODAY_REPORT.html", mime_type="text/html")
-            transport.upsert_file(archive_md_path, folders["archive"], f"{eff_date_str}_AIOS_BRIEF.md", mime_type="text/markdown")
-            for tkr, png_path in chart_png_map.items():
-                transport.upsert_file(png_path, folders["charts"], png_path.name, mime_type="image/png")
 
             drive_result = {
                 "folder_id": folders["root"],
@@ -202,11 +203,93 @@ def main() -> int:
                 "report_url": transport.get_url(report_id),
             }
 
-        if args.sync_drive and args.push_db and transport and folders and db_path.exists():
-            gz_out = out_dir / "stock_data_v6.db.gz"
-            _compress_gz(db_path, gz_out)
-            db_file_id = transport.upsert_file(gz_out, folders["state"], "stock_data_v6.db.gz", mime_type="application/gzip")
-            drive_result["db_file_id"] = db_file_id
+            if args.push_db and db_path.exists():
+                gz_out = out_dir / "stock_data_v6.db.gz"
+                _compress_gz(db_path, gz_out)
+                db_file_id = transport.upsert_file(gz_out, folders["state"], "stock_data_v6.db.gz", mime_type="application/gzip")
+                drive_result["db_file_id"] = db_file_id
+
+            # 6b. Rolling archive log (fixed user-owned file)
+            try:
+                history_local = out_dir / "AIOS_HISTORY_LOG.md"
+                history_existing_text = ""
+                history_remote_id = transport.find_child("AIOS_HISTORY_LOG.md", parent_id=folders["archive"], folder_only=False)
+                if history_remote_id:
+                    transport.download_file(history_remote_id, history_local)
+                    history_existing_text = history_local.read_text(encoding="utf-8")
+                updated_history = cloud_briefing.update_rolling_history_markdown(
+                    history_existing_text,
+                    eff_date_str,
+                    brief_md_path.read_text(encoding="utf-8"),
+                    max_entries=30,
+                )
+                history_local.write_text(updated_history, encoding="utf-8")
+                history_id = transport.upsert_file(
+                    history_local,
+                    folders["archive"],
+                    "AIOS_HISTORY_LOG.md",
+                    mime_type="text/markdown",
+                    allow_create=not is_sa,
+                )
+                if history_id:
+                    drive_result["history_file_id"] = history_id
+                else:
+                    msg = "Skipped archive/AIOS_HISTORY_LOG.md (pre-create as Drive owner for Service Account updates)"
+                    drive_warnings.append(msg)
+                    print(f"⚠️ {msg}", file=sys.stderr)
+            except Exception as exc:
+                if cloud_drive_sync.is_storage_quota_error(exc):
+                    msg = f"Skipped archive/AIOS_HISTORY_LOG.md due to Drive storage quota: {exc}"
+                    drive_warnings.append(msg)
+                    print(f"⚠️ {msg}", file=sys.stderr)
+                else:
+                    raise
+
+            # Per-date archive file only when allowed to create new files (non-SA)
+            if not is_sa:
+                try:
+                    transport.upsert_file(archive_md_path, folders["archive"], f"{eff_date_str}_AIOS_BRIEF.md", mime_type="text/markdown")
+                except Exception as exc:
+                    if cloud_drive_sync.is_storage_quota_error(exc):
+                        msg = f"Skipped archive/{eff_date_str}_AIOS_BRIEF.md due to Drive storage quota"
+                        drive_warnings.append(msg)
+                        print(f"⚠️ {msg}", file=sys.stderr)
+                    else:
+                        raise
+
+            # 6c. Fixed chart slots (charts/top1.png .. charts/top5.png)
+            for idx, (tkr, png_path) in enumerate(list(chart_png_map.items())[:5], start=1):
+                slot_name = f"top{idx}.png"
+                try:
+                    slot_id = transport.upsert_file(
+                        png_path,
+                        folders["charts"],
+                        slot_name,
+                        mime_type="image/png",
+                        allow_create=not is_sa,
+                    )
+                    if not slot_id:
+                        msg = f"Skipped charts/{slot_name} (pre-create as Drive owner for Service Account updates)"
+                        drive_warnings.append(msg)
+                        print(f"⚠️ {msg}", file=sys.stderr)
+                except Exception as exc:
+                    if cloud_drive_sync.is_storage_quota_error(exc):
+                        msg = f"Skipped charts/{slot_name} due to Drive storage quota"
+                        drive_warnings.append(msg)
+                        print(f"⚠️ {msg}", file=sys.stderr)
+                    else:
+                        raise
+
+                if not is_sa:
+                    try:
+                        transport.upsert_file(png_path, folders["charts"], png_path.name, mime_type="image/png")
+                    except Exception as exc:
+                        if cloud_drive_sync.is_storage_quota_error(exc):
+                            msg = f"Skipped charts/{png_path.name} due to Drive storage quota"
+                            drive_warnings.append(msg)
+                            print(f"⚠️ {msg}", file=sys.stderr)
+                        else:
+                            raise
 
         summary = {
             "effective_date": eff_date_str,
@@ -220,6 +303,7 @@ def main() -> int:
             "feature_refresh": feature_refresh_res,
             "gemini_used": bool(gemini_note),
             "drive": drive_result,
+            "warnings": drive_warnings,
             "local_brief_md": str(brief_md_path),
             "local_report_html": str(report_html_path),
         }
