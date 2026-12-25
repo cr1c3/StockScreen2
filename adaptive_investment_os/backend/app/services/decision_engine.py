@@ -563,7 +563,8 @@ def get_daily_decision_brief(
             continue
 
         max_stop_pct = 6.0 if regime == "Risk Off" else 8.0
-        raw_stop_pct = max(3.0, min(max_stop_pct, c["atr_pct"] * 1.5))
+        natural_stop_pct = max(3.0, c["atr_pct"] * 1.5)
+        raw_stop_pct = min(max_stop_pct, natural_stop_pct)
 
         if regime == "Risk Off":
             scout_ok = (
@@ -574,7 +575,7 @@ def get_daily_decision_brief(
                 and not c["retail_crowding"]
                 and not c["flow_unverified"]
                 and c["disparity_20d"] <= 10.0
-                and raw_stop_pct <= 6.0
+                and natural_stop_pct <= 6.0
             )
             if not scout_ok:
                 rejected_for_regime += 1

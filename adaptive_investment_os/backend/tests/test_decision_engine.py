@@ -360,3 +360,86 @@ class TestMarketHealthV14Guards:
             assert details["vcp_uptrend_count"] == 0
         finally:
             db.close()
+
+    def test_risk_off_scout_rejects_high_unclamped_atr(self):
+        from unittest.mock import MagicMock
+
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(bind=engine)
+        db = sessionmaker(bind=engine)()
+        try:
+            d = date(2026, 12, 24)
+            for idx, (tkr, name, atr_val) in enumerate([
+                ("089590", "제주항공", 823.0),   # 8.23% ATR -> 12.35% natural stop -> must reject
+                ("005930", "삼성전자", 350.0),   # 3.50% ATR -> 5.25% natural stop -> must pass
+            ]):
+                db.add(StockMetadata(ticker=tkr, company_name=name, market="KOSPI", sector=f"섹터{idx}", is_active=True))
+                for offset in range(25):
+                    dt = d - timedelta(days=24 - offset)
+                    db.add(
+                        DailyOHLCV(
+                            ticker=tkr,
+                            trade_date=dt,
+                            open=10000.0,
+                            high=10200.0,
+                            low=9800.0,
+                            close=10000.0,
+                            volume=1_000_000,
+                            value=10_000_000_000,
+                        )
+                    )
+                db.add(
+                    FeatureStore(
+                        base_date=d,
+                        ticker=tkr,
+                        close_price=10000.0,
+                        prev_close=9900.0,
+                        change_pct=1.0,
+                        volume=1_000_000,
+                        ma10=9850.0,
+                        ma20=9700.0,
+                        ma50=9200.0,
+                        ma150=8500.0,
+                        ma200=8000.0,
+                        rs_score=95.0,
+                        trend_score=10.0,
+                        trend_stage=2,
+                        atr14=atr_val,
+                        atr_pct=round(atr_val / 100.0, 2),
+                        vcp_score=90.0,
+                        volume_dryup=True,
+                    )
+                )
+            db.commit()
+
+            fake_health = MagicMock()
+            fake_health.market_regime = "Risk Off"
+            fake_health.details_json = {"health_score": 25.0, "market_breadth": {"above_ma50_pct": 40.0, "above_ma200_pct": 25.1}}
+
+            def fake_score(f, m, avg_val, ret5, sec_rank, flow_rows):
+                return {
+                    "ticker": f.ticker,
+                    "company_name": m.company_name,
+                    "sector": m.sector,
+                    "close": 10000.0,
+                    "grade": "S",
+                    "scores": {"total": 86.0, "trend": 33.0, "flow": 25.0, "sector": 12.0, "setup": 16.0},
+                    "rs_score": 95.0,
+                    "atr_pct": float(f.atr_pct),
+                    "disparity_20d": 3.0,
+                    "retail_crowding": False,
+                    "flow_unverified": False,
+                    "reasons": ["테스트"],
+                    "caution": "주의",
+                }
+
+            with patch("app.services.decision_engine.MarketHealthEngine.run_market_health_check", return_value=fake_health), \
+                 patch("app.services.decision_engine._score_candidate", side_effect=fake_score):
+                brief = decision_engine.get_daily_decision_brief(db, capital=100_000_000.0, target_date=d, sync_flow=False)
+
+            rec_tickers = [r["ticker"] for r in brief["recommendations"]]
+            assert "089590" not in rec_tickers
+            assert "005930" in rec_tickers
+            assert brief["recommendations"][0]["stop_loss_pct"] == 5.25
+        finally:
+            db.close()

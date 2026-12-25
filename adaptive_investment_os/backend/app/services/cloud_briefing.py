@@ -482,13 +482,20 @@ def render_brief_markdown(brief: Dict[str, Any], gemini_note: Optional[str] = No
         lines.extend(["---", "", f"## {next_section}. Gemini AI 보조 코멘트", "", gemini_note, ""])
         next_section += 1
 
+    target_items = recs[:3] if recs else watch[:2]
+    check_targets = (
+        ", ".join(f"{it['company_name']}({it['ticker']})" for it in target_items)
+        if target_items
+        else "상위 관찰 후보"
+    )
+
     lines.extend([
         "---",
         "",
         f"## {next_section}. 제미나이 앱에서 바로 물어볼 질문",
         "",
         "1. `구글 드라이브의 AIOS_TODAY_BRIEF.md를 읽고 오늘 내가 실행해야 할 행동만 3줄로 정리해줘.`",
-        "2. `오늘 브리핑의 상위 종목(또는 관찰 후보 1~2위)의 최신 뉴스·실적·리스크 요인을 웹에서 확인해서 요약해줘.`",
+        f"2. `{check_targets}의 최신 뉴스·실적의 질·일회성 이익(충당금 환입·자산 매각)·유상증자·CB/BW·영업현금흐름 리스크를 웹과 공시에서 확인해 요약해줘.`",
         "3. `내 보유 종목 경고판에서 가장 먼저 대응해야 할 종목과 체크포인트를 알려줘.`",
         "",
     ])

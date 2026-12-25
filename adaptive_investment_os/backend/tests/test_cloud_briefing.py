@@ -146,6 +146,9 @@ class TestCloudBriefing:
             assert "삼성전자 (005930)" in md
             assert "## 4. Gemini AI 보조 코멘트" in md
             assert "## 5. 제미나이 앱에서 바로 물어볼 질문" in md
+            assert "삼성전자(005930)" in md
+            assert "일회성 이익" in md
+            assert "CB/BW" in md
             assert "테스트 코멘트" in md
 
             md_no_gemini = cloud_briefing.render_brief_markdown(sample_brief, gemini_note=None)
